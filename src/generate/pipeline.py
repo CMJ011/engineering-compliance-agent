@@ -445,7 +445,7 @@ class Pipeline:
         m = merge_candidates(plat, ten, self.tenant_id, query, {"jurisdictions": juris})
         hint = m["gate_hint"]
         gate = {"answer": "answer", "clarify": "clarify",
-                "conflict_required": "fallback", "fallback": "fallback"}[hint]
+                "conflict_required": "conflict", "fallback": "fallback"}[hint]
 
         all_hits = lib["platform_hits"] + lib["tenant_hits"]
         out = {
@@ -500,8 +500,25 @@ class Pipeline:
                    and not w.get("client_requirement_applied") for w in m["winners"]):
                 out["confidence"] = "medium"
         elif hint == "conflict_required":
-            out["answer"] = ("检测到条款冲突，需人工确认（P3 将提供并列展示与客户选择），"
-                             "暂不输出单一结论。")
+            # V2 P3：完整 gate=conflict —— 并列 options[]（不输出单一结论）+ 决策日志
+            from src.v2.decisions import (build_options, find_previous_choice,
+                                          log_conflict, new_decision_id)
+            options = build_options(m.get("conflicts") or [])
+            prev = find_previous_choice(self.tenant_id, query)
+            if prev:
+                for o in options:
+                    o["previously_chosen"] = (o["option_id"] == prev.get("chosen_option_id"))
+            decision_id = new_decision_id()
+            log_conflict(self.tenant_id, query, out["trace_id"], options,
+                         citations=[o["ref"] for o in options],
+                         decision_id=decision_id)
+            out["options"] = options
+            out["conflict_options"] = options
+            out["decision_id"] = decision_id
+            out["previous_choice"] = prev
+            out["retrieved_cids"] = [o["ref"] for o in options]
+            out["answer"] = ("检测到条款冲突：已并列列出可选条文（详见 options），请客户选择；"
+                             "系统已记录本次冲突，不输出单一结论。")
         elif hint == "clarify":
             out["answer"] = ("该上传规范尚未标记为甲方要求，仅作参考；是否采纳为甲方要求？"
                              "请通过 tenant_admin mark 写入 client_requirements 清单。")

@@ -107,6 +107,7 @@ def merge_candidates(platform_candidates, tenant_candidates, tenant_id, query=""
     excluded, blocked, duplicates, reminders, advisory = [], [], [], [], []
     warnings = []
     winners = []
+    conflicts = []
     conflict_required = False
     ask_adopt = False
 
@@ -224,6 +225,12 @@ def merge_candidates(platform_candidates, tenant_candidates, tenant_id, query=""
     for key, grp in groups.items():
         if any(c.get("doc_id") in version_conflict_docs for c in grp):
             conflict_required = True
+            conflicts.append({
+                "requirement_key": key, "reason": "version_conflict",
+                "candidates": [_pub(c) for c in grp],
+                "floor": [_pub(c) for c in grp
+                          if c.get("authority_level") == MANDATORY and c.get("_lib") == "platform"],
+            })
             trace.append({"step": "group_conflict", "requirement_key": key,
                           "reason": "version_conflict"})
             continue
@@ -248,6 +255,11 @@ def merge_candidates(platform_candidates, tenant_candidates, tenant_id, query=""
                 sc, sf = strictness_of(c), strictness_of(floor[0])
                 if sc is None or sf is None:
                     conflict_required = True
+                    conflicts.append({
+                        "requirement_key": key, "reason": "strictness_missing_vs_floor",
+                        "candidates": [_pub(c)] + [_pub(f) for f in floor],
+                        "floor": [_pub(f) for f in floor],
+                    })
                     trace.append({"step": "client_vs_floor", "requirement_key": key,
                                   "ref": c.get("chunk_id"), "result": "strictness_missing"})
                     continue
@@ -271,6 +283,11 @@ def merge_candidates(platform_candidates, tenant_candidates, tenant_id, query=""
                 strict = [strictness_of(c) for c in eligible]
                 if any(s is None for s in strict):
                     conflict_required = True
+                    conflicts.append({
+                        "requirement_key": key, "reason": "strictness_missing",
+                        "candidates": [_pub(c) for c in eligible],
+                        "floor": [_pub(f) for f in floor],
+                    })
                     trace.append({"step": "stricter", "requirement_key": key,
                                   "reason": "strictness_missing"})
                     continue
@@ -283,6 +300,11 @@ def merge_candidates(platform_candidates, tenant_candidates, tenant_id, query=""
                         if cmp_strictness(strictness_of(c), strictness_of(best)) == "equal"]
                 if len(ties) > 1:
                     conflict_required = True
+                    conflicts.append({
+                        "requirement_key": key, "reason": "equal_strictness_tie",
+                        "candidates": [_pub(c) for c in ties],
+                        "floor": [_pub(f) for f in floor],
+                    })
                     trace.append({"step": "stricter", "requirement_key": key,
                                   "reason": "equal_strictness_tie"})
                     continue
@@ -358,6 +380,7 @@ def merge_candidates(platform_candidates, tenant_candidates, tenant_id, query=""
         "blocked": blocked,
         "duplicates": duplicates,
         "excluded": excluded,
+        "conflicts": conflicts,
         "warnings": list(dict.fromkeys(warnings)),
         "trace": trace + [{"step": "final", "gate_hint": gate_hint,
                            "winners": len(winners)}],

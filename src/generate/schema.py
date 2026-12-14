@@ -10,7 +10,7 @@ import re
 
 REQUIRED = ("trace_id", "intent", "gate", "answer", "clauses", "citations",
             "determinacy", "confidence")
-GATES = ("answer", "clarify", "fallback")
+GATES = ("answer", "clarify", "fallback", "conflict")
 
 
 def validate_output(o):
@@ -31,6 +31,21 @@ def validate_output(o):
             errs.append("fallback_with_clauses")
         if o.get("citations"):
             errs.append("fallback_with_citations")
+    if o.get("gate") == "conflict":
+        # 冲突门控红线：不得输出单一结论（clauses/citations 必须为空），必须列 options[]
+        options = o.get("options") or []
+        if not options:
+            errs.append("conflict_without_options")
+        if o.get("clauses"):
+            errs.append("conflict_with_clauses")
+        if o.get("citations"):
+            errs.append("conflict_with_citations")
+        for opt in options:
+            for k in ("option_id", "ref", "doc_id", "clause_no", "text", "admissible"):
+                if k not in opt:
+                    errs.append("option_missing:" + k)
+            if opt.get("admissible") is False and not opt.get("admissible_reason"):
+                errs.append("option_inadmissible_without_reason")
     for c in o.get("clauses", []):
         for k in ("clause_no", "doc", "text", "chunk_id"):
             if k not in c:

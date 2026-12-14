@@ -194,12 +194,14 @@ class TestPipelineV2EndToEnd(unittest.TestCase):
         out, se, ce = p.check("检验批质量应按主控项目和一般项目验收，甲方另有要求怎么执行")
         self.assertEqual(se, [])
         self.assertEqual(ce, [])
-        self.assertEqual(out["gate"], "fallback")           # 安全状态，不强行单一答案
+        self.assertEqual(out["gate"], "conflict")           # P3：完整 gate=conflict（并列，不强行单一答案）
         self.assertEqual(out["gate_hint"], "conflict_required")
         self.assertTrue(out["conflict_required"])
         self.assertEqual(out["clauses"], [])
         self.assertEqual(out["citations"], [])
         self.assertIn("冲突", out["answer"])
+        self.assertTrue(out.get("options"))
+        self.assertTrue(out.get("decision_id"))
 
     def test_e2e_below_mandatory_floor_blocked(self):
         _write(T_F, _fixture_chunk(

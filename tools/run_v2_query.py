@@ -29,6 +29,7 @@ def main():
         return 2
     out, se, ce = p.check(a.query)
     keys = ("tenant_id", "gate", "gate_hint", "conflict_required", "answer", "citations",
+            "options", "decision_id", "previous_choice",
             "client_requirement_applied", "standard_reminders", "advisory", "ask_adopt",
             "blocked", "duplicates", "merge_warnings", "decision_trace",
             "schema_errors", "check_errors")
