@@ -1,6 +1,6 @@
 # V2 Gap Analysis 与最小可演示方案（Phase 0：只设计，不实现）
 
-> 状态：**V2 Phase 0 设计定稿 + P1 租户骨架已完成（2026-12-14）**；**P2 待开始**（两库检索合并 + R0-8/R5 规则 + C5-tenant）。
+> 状态：**V2 Phase 0 设计定稿 + P1 租户骨架 + P2 两库检索合并已完成（2026-12-14）**；**P3 待开始**（完整 gate=conflict 输出 / 客户选择 / 决策日志）。
 > 约束：V2 仍**保持单 Agent**（节点 / 模块分层，不引入多 Agent，理由见 §9）。
 > 基线：v0.8（S-3.2 收尾）—— 索引 538（规范 124 + 合同 414）；标准 22 条无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）；
 > C5 规则裁决 10/10（独立报告，未接入 pipeline）；B-25 合同问答 10/10；B-17 LLM live 通过（deepseek-flash）；SAMR 核对 13/402。
@@ -171,12 +171,12 @@
 | CLI（最小） | `python tools/run_v2_query.py --tenant <id> --query "..."`；`python tools/run_v2_choose.py --decision <id> --option <OPT-1> --by <who> --reason "..."` |
 | HTTP（可选，后续） | `POST /v2/query`（Header `X-Tenant-Id`）/ `POST /v2/decisions/{id}/choose` |
 
-## 8. 分阶段实施计划（P1 已完成；P2 待开始；每阶段独立验收）
+## 8. 分阶段实施计划（P1、P2 已完成；P3 待开始；每阶段独立验收）
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
-| **P1 租户骨架（已完成）** | chunk schema v2 回填（`tenant_id="platform"` + `source_type` 持久化 + `version/mandatory/contract_included/verification_status/official_verified/verification_scope/binding_status/issuer/scope/requirement_key/strictness/duplicate_of/duplicate_status/client_requirement/requirement_source/requirement_id/issued_by/issued_at/written`）；`tenants/<id>/` 目录 + 租户管理；`load_corpus(tenant_id)`、`load_support_corpus(tenant_id)` **强制过滤**；`tenants/` 与 `data/runtime/` 进 `.gitignore`；R0-4 `admissibility()` 纯函数（未接线）；T 组测试 + 可采性测试 | **已通过**：131 tests；既有 42 条评估无退化；T 组 11 条 + 可采性/元数据 9 条：GB55032 强制底线不因 unverified 排除、manual_review 阻断、客户 unverified 可采带警告、平台 chunk 均有 source_type |
-| **P2 两库检索合并** | `search_libraries` + `merge_candidates`（同时检索 → 适用性 → 强制底线 → 更严 → 互补 → 拒答）；平台不收录地方/企业标准 | **C5-tenant 8~10 条**；「两边都无 → fallback，不用相似替代」100%；旧评估不退化 |
+| **P1 租户骨架（已完成）** | chunk schema v2 回填（`tenant_id="platform"` + `source_type` 持久化 + `version/mandatory/contract_included/verification_status/official_verified/verification_scope/binding_status/issuer/scope/requirement_key/strictness/duplicate_of/duplicate_status/client_requirement/requirement_source/requirement_id/issued_by/issued_at/written`）；`tenants/<id>/` 目录 + 租户管理；`load_corpus(tenant_id)`、`load_support_corpus(tenant_id)` **强制过滤**；`tenants/` 与 `data/runtime/` 进 `.gitignore`；R0-4 `admissibility()` 纯函数（**P2 已接入 `merge_candidates`**）；T 组测试 + 可采性测试 | **已通过**：133 tests（含 C-33 护栏；当前总计 145）；既有 42 条评估无退化；T 组 11 条 + 可采性/元数据 13 条：GB55032 强制底线不因 unverified 排除、manual_review 阻断、客户 unverified 可采带警告、平台 chunk 均有 source_type |
+| **P2 两库检索合并（已完成）** | `src/v2/search.py::search_libraries` + `src/v2/merge.py::merge_candidates`（隔离守卫 → 适用性 → R0-4 可采性 → 同版本去重/版本 → R0-8 甲方明确要求 → R5 更严 → 互补/拒答）；输出 `gate_hint` + `decision_trace`；平台不收录地方/企业标准 | **已通过**：C5-tenant **14/14**（`eval/c5_tenant_cases.json`，全部 synthetic）；「两边都无 → fallback，不用相似替代」通过；旧 42 条不退化；**145 tests** |
 | **P3 冲突并列 + 客户选择 + 决策日志** | 冲突检测接入 pipeline 输出 `gate=conflict`；`options[]` 全字段（含 `admissible=false` 标不可采用）；选择写 JSONL 决策日志；C5 原 10 条在 V2 模式下继续通过 | 冲突时无单一结论（红线）；低于底线选项不可选（红线）；决策日志可按 `decision_id` 回放；C5 10/10 |
 | **P4 隐私开关 + 收尾** | 私有内容默认不外发 LLM（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE` 默认 false；本地 Ollama 放行）；脱敏日志；README/gap 同步；最终报告 | `P` 组测试：默认外部 LLM 调用 0 次（mock 断言）；显式开启才调用；密钥/ PII 不落日志；旧评估 + 新评估全绿 |
 

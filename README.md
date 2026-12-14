@@ -8,7 +8,7 @@
 
 ## 当前状态
 
-**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`）；V2 Phase 0 设计定稿（含甲方明确要求优先级：强制底线 > 甲方明确要求 > 更严）+ **P1 租户骨架完成并修订**（tenant_id 强制过滤 / 租户管理 / 删除租户 / schema v2 回填 + source_type 持久化 / R0-4 核验语义修订（unverified 不排除、manual_review 阻断、official_verified/verification_scope）/ T 组 11 条 + 可采性 9 条，**131 tests**）；**P2 待指令****
+**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`）；V2 Phase 0 设计定稿（含甲方明确要求优先级：强制底线 > 甲方明确要求 > 更严）+ **P1 租户骨架完成并修订**（tenant_id 强制过滤 / 租户管理 / 删除租户 / schema v2 回填 + source_type 持久化 / R0-4 核验语义修订（unverified 不排除、manual_review 阻断、official_verified/verification_scope）/ T 组 11 条 + 可采性 13 条，**133 tests**）；**P2 已完成**（C-34：`src/v2/search.py` `search_libraries` 两库同时检索 + `src/v2/merge.py` `merge_candidates`（R0-4/R0-8/R5/版本副本/互补/拒答）+ C5-tenant 14/14，**145 tests**）；**P3 待开始**（完整 gate=conflict / 客户选择 / 决策日志）；P4 隐私开关未开始**
 
 | 产物 | 位置 | 说明 |
 |---|---|---|
@@ -105,7 +105,7 @@
 | 范围锁定 | C5 规则层只出独立裁决报告，**不接入 pipeline**；完整冲突门控 / 并列客户选择 = V2（B-26 明确为 V2） |
 | B-24 扩展 | SAMR 官方 DOCX 核对扩到 **13 条**（C5 + B-25 用到的全部条款），其余 402 条仍标未核验 → `docs/corpus_verification.md` |
 
-**下一步**：**V2 P1 租户骨架已完成并修订**（C-29/C-30/C-32：R0-4 语义修订、`source_type` 持久化、`official_verified`/`verification_scope`、`admissibility()` 纯函数 + 9 条测试，131 tests）；**P2 待指令**（两库检索合并 + R0-8/R5 规则 + C5-tenant），P2~P4 未开始
+**下一步**：**V2 P2 已完成**（C-34：两库同时检索 `search_libraries` + 规则合并 `merge_candidates`（适用性→R0-4→去重/版本→R0-8 甲方要求→R5 更严→互补/拒答）+ C5-tenant 14/14，**145 tests**）；**P3 待指令**（完整 `gate=conflict` 输出 / 客户选择 / 决策日志）；P3/P4 未开始
 
 ---
 
