@@ -482,7 +482,7 @@ def check_requirement(requirement, corpus=None, tenant_corpus=None, tenant_id=PL
             else:
                 contract_note = "与合同约定一致。"
         else:
-            contract_note = "未提供合同：无法确认合同约定（不能视为合同未约定）"
+            contract_note = "未提供合同：无法确认合同约定"
             if template_cmps:
                 contract_note += "；合同示范文本条文仅作参考，不代表本项目合同约定"
             contract_note += "；属额外项目要求，建议书面确认。"
@@ -498,10 +498,10 @@ def check_requirement(requirement, corpus=None, tenant_corpus=None, tenant_id=PL
                 reminders.append({"code": "stricter_than_contract",
                                   "note": "高于合同约定，建议书面变更/确认"})
         elif template_cmps:
-            contract_note = ("未提供合同：无法确认合同约定（不能视为合同未约定）；"
+            contract_note = ("未提供合同：无法确认合同约定；"
                              "合同示范文本条文仅作参考，且缺少强制规范基线，暂无法判定可执行性。")
         else:
-            contract_note = ("未提供合同：无法确认合同约定（不能视为合同未约定）；"
+            contract_note = ("未提供合同：无法确认合同约定；"
                              "且缺少强制规范基线，暂无法判定可执行性。")
 
     if uncomparable:

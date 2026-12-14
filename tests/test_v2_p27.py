@@ -104,6 +104,7 @@ class TestRouting(unittest.TestCase):
         self.assertEqual(out["reason"], "no_mandatory_baseline")
         self.assertIn("未提供合同", out["contract_note"])
         self.assertIn("无法确认", out["contract_note"])
+        self.assertNotIn("合同未约定", out["contract_note"])
         rs = out["requirement_check"]["related_standards"]
         gf = [e for e in rs if e["ref"] == "GF-2017-0201#通用#15.2.1"]
         self.assertEqual(len(gf), 1)
@@ -177,6 +178,8 @@ class TestPipelineWithFloor(unittest.TestCase):
         self.assertIsNone(out["executable"])
         self.assertEqual(out["reason"], "no_mandatory_baseline")
         self.assertIn("未提供合同", out["contract_note"])
+        self.assertIn("无法确认", out["contract_note"])
+        self.assertNotIn("合同未约定", out["contract_note"])
         rs = out["requirement_check"]["related_standards"]
         self.assertTrue(all(e["role"] != "contract" for e in rs))   # 示范文本不算用户合同
 
@@ -263,6 +266,7 @@ class TestTenantContractAndIsolation(unittest.TestCase):
         self.assertFalse(any(e["side"] == "tenant" for e in
                              p_out["requirement_check"]["related_standards"]))
         self.assertIn("未提供合同", p_out["contract_note"])
+        self.assertNotIn("合同未约定", p_out["contract_note"])
         # 另一个租户（T_B）看不到 T_A 的 chunk
         b_out, se3, ce3 = Pipeline(tenant_id=T_B).check(q)
         self.assertEqual(se3, [])

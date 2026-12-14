@@ -163,10 +163,12 @@ class TestRequirementCheck(unittest.TestCase):
         self.assertEqual(verify_citations(r, set(r["citations"]), by_cid), [])
         self.assertEqual(check_value_fabricated(r, by_cid, "", r["requirement"]), [])
 
-    def test_contract_not_agreed_above_floor(self):
+    def test_no_contract_above_floor(self):
         r = self._check("检验批容量 91~150 的最小抽样数量不低于 6 件")
         self.assertIs(r["executable"], True)
-        self.assertIn("合同未约定", r["contract_note"])
+        self.assertIn("未提供合同", r["contract_note"])
+        self.assertIn("无法确认", r["contract_note"])
+        self.assertNotIn("合同未约定", r["contract_note"])
         self.assertIn("书面确认", r["contract_note"])
         self.assertIn("extra_project_requirement", self._codes(r))
 
