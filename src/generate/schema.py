@@ -5,6 +5,7 @@
 LLM 只会在下一步替换 `compose_answer` 的措辞部分。
 """
 import hashlib
+import json
 import re
 
 REQUIRED = ("trace_id", "intent", "gate", "answer", "clauses", "citations",
@@ -73,7 +74,7 @@ def _nums(s):
     return set(NUM_RE.findall(s or ""))
 
 
-def check_value_fabricated(out, corpus_by_cid, tables_text=""):
+def check_value_fabricated(out, corpus_by_cid, tables_text="", query=""):
     """数值一致（红线）：答案里的每个数字必须来自引用条文 / 已核对表格 / 元数据标识。
 
     - 声称的数字若不在引用条文原文（也不是条文号/标准号/版本号）→ 视为编造
@@ -89,7 +90,11 @@ def check_value_fabricated(out, corpus_by_cid, tables_text=""):
         allowed |= _nums(src.get("doc_id", ""))
         allowed |= _nums(src.get("doc_version", ""))
         allowed |= _nums(c.get("doc_title", ""))
+        allowed |= _nums(src.get("effective_from", ""))
+        allowed |= _nums(src.get("effective_to", ""))
+        allowed |= _nums(json.dumps(src.get("mandatory_history", {}), ensure_ascii=False))
     allowed |= _nums(tables_text)
+    allowed |= _nums(query)      # 复述用户输入的数字不算编造
 
     ans = out.get("answer", "")
     # 去掉标准号 / 版本号 / 条号这类标识后再查数字

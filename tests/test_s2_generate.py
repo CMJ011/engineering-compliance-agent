@@ -157,7 +157,7 @@ class TestS2V04(unittest.TestCase):
     def test_value_fabricated_ok_on_template_answers(self):
         for c in self.cases:
             out, _, _ = self.p.check(c["query"])
-            bad = check_value_fabricated(out, self.p.by_cid, self.p.tables_text)
+            bad = check_value_fabricated(out, self.p.by_cid, self.p.tables_text, c["query"])
             self.assertEqual(bad, [], c["id"])
 
     def test_gate_22_of_22(self):
@@ -181,3 +181,43 @@ class TestS2V04(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestS2V05(unittest.TestCase):
+    """v0.5：语义要点（C1-07 查表数值 / C3-02 废止结论）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.p = Pipeline()
+        cls.cases = {c["id"]: c for c in json.loads(
+            (ROOT / "eval" / "cases_v0.json").read_text(encoding="utf-8"))["cases"]}
+
+    def test_c1_07_table_answer(self):
+        out, se, ce = self.p.check(self.cases["C1-07"]["query"])
+        self.assertEqual(out["gate"], "answer")
+        self.assertEqual(se, [])
+        a = out["answer"]
+        self.assertIn("表 3.0.9", a)
+        self.assertIn("91~150", a)
+        self.assertIn("最小抽样数量为 8", a)
+
+    def test_c3_02_abolish_conclusion(self):
+        out, se, ce = self.p.check(self.cases["C3-02"]["query"])
+        self.assertEqual(out["gate"], "answer")
+        self.assertEqual(se, [])
+        a = out["answer"]
+        self.assertIn("已废止", a)
+        self.assertIn("2023-03-01", a)
+        self.assertIn("GB55032-2022", a)
+        self.assertIn("同时废止", a)
+        self.assertIn("5.0.8、6.0.6", a)
+
+    def test_required_facts_all_pass(self):
+        for cid, c in self.cases.items():
+            for f in c.get("required_facts", []):
+                out, _, _ = self.p.check(c["query"])
+                self.assertIn(f, out["answer"], cid)
+
+    def test_table_fact_not_invented_for_out_of_range(self):
+        out, _, _ = self.p.check("检验批容量是 9999 时，最小抽样数量是多少")
+        self.assertNotIn("按已核对表 3.0.9", out["answer"])

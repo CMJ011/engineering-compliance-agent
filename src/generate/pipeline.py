@@ -15,6 +15,7 @@
 """
 import json
 import pathlib
+import re
 
 from src.retrieval.bm25 import (BM25Index, load_corpus, load_support_corpus,
                                 tokenize)
@@ -61,21 +62,81 @@ class Pipeline:
         self.docs = load_corpus()                    # 进 BM25 的正文
         self.by_cid = {c["chunk_id"]: c for c in self.support}
         self.idx = BM25Index(self.docs)
-        self.tables_text = self._load_tables_text()
+        self.tables_by_chunk, self.tables_text = self._load_tables()
 
     @staticmethod
-    def _load_tables_text():
-        """已核对（verified=true）表格的数值串，用于数值一致校验。"""
-        out = []
+    def _load_tables():
+        """已核对（verified=true）表格：按 source_chunk 索引 + 数值串。"""
+        by_chunk = {}
+        nums = []
         tdir = ROOT / "data" / "parsed" / "tables"
         if not tdir.exists():
-            return ""
-        for jf in tdir.glob("*.json"):
+            return by_chunk, ""
+        for jf in sorted(tdir.glob("*.json")):
             meta = json.loads(jf.read_text(encoding="utf-8"))
-            if meta.get("verified"):
-                for row in meta.get("rows", []):
-                    out.extend(row)
-        return " ".join(out)
+            if not meta.get("verified"):
+                continue
+            if meta.get("source_chunk"):
+                by_chunk[meta["source_chunk"]] = meta
+            for row in meta.get("rows", []):
+                nums.extend(row)
+        return by_chunk, " ".join(nums)
+
+    @staticmethod
+    def _ann_excerpt(text):
+        """公告摘要：≤320 字全文；更长则「废止前全文 + 同时废止段」，按句号收尾不截半句。"""
+        if len(text) <= 320:
+            return text
+        i = text.find("同时废止")
+        if i < 0:
+            return text[:160] + "…"
+        head = text[:i]
+        if len(head) > 160:
+            cut = head.rfind("。", 0, 160)
+            head = head[:cut + 1] if cut > 0 else head[:160] + "…"
+        seg = text[i:]
+        j = seg.find("本规范在")
+        if j > 0:
+            seg = seg[:j]
+        if len(seg) > 300:
+            cut = seg.rfind("。", 0, 300)
+            seg = seg[:cut + 1] if cut > 0 else seg[:300] + "…"
+        return head + seg
+
+    def _table_fact(self, clause, query):
+        """条文带已核对表格且 query 的数字落在某行区间 → 生成查表结论。"""
+        meta = self.tables_by_chunk.get(clause["chunk_id"])
+        if not meta:
+            return ""
+        cols = meta.get("columns") or ["区间", "数值"]
+        for cell in re.findall(r"[0-9]+(?:\.[0-9]+)?", query):
+            v = float(cell)
+            for row in meta.get("rows", []):
+                m = re.match(r"([0-9]+(?:\.[0-9]+)?)\s*[~～-]\s*([0-9]+(?:\.[0-9]+)?)", row[0])
+                if not m:
+                    continue
+                lo, hi = float(m.group(1)), float(m.group(2))
+                if lo <= v <= hi:
+                    return ("按已核对表 %s：%s 落在 %s 区间，%s为 %s。"
+                            % (meta["table_id"], cell, row[0], cols[1], row[1]))
+        return ""
+
+    def _conclusion(self, clauses):
+        """从 mandatory_history 元数据生成「已废止 / 生效日 / 现行规范」结论。"""
+        hist = []
+        for c in clauses:
+            mh = self.by_cid.get(c["chunk_id"], {}).get("mandatory_history")
+            if mh and mh.get("status") == "abolished":
+                hist.append((c, mh))
+        if not hist:
+            return ""
+        mh = hist[0][1]
+        nos = "、".join(c["clause_no"] for c, _ in hist)
+        doc = hist[0][0]["doc_title"]
+        return ("结论：%s 第 %s 条原为强制性条文（%s），自 %s 起已废止该强制性"
+                "（%s）；现行强制性要求见 %s（强制性工程建设规范，全文强制）。"
+                % (doc, nos, mh.get("basis", ""), mh.get("effective_to", ""),
+                   mh.get("announcement", ""), mh.get("superseded_by", "")))
 
     def _clause(self, d):
         return {
@@ -156,14 +217,31 @@ class Pipeline:
         out["citations"] = picked_cids
         out["retrieved_cids"] = list(dict.fromkeys(out["retrieved_cids"] + picked_cids))
 
-        parts = []
+        parts, table_facts = [], []
         for c in clauses:
             txt = c["text"]
             if c["chunk_id"] in (ANN_193, ANN_117):
-                txt = txt[:90] + "…"
-            parts.append("《%s》第 %s 条：%s" % (c["doc_title"], c["clause_no"], txt))
-        out["answer"] = "依据：" + "；".join(parts) if len(parts) == 1 \
-            else "依据以下条文：" + "；".join(parts)
+                txt = self._ann_excerpt(txt)
+            if c["clause_no"].startswith("公告"):
+                parts.append("《%s》%s：%s" % (c["doc_title"], c["clause_no"], txt))
+            else:
+                parts.append("《%s》第 %s 条：%s" % (c["doc_title"], c["clause_no"], txt))
+            tf = self._table_fact(c, query)
+            if tf:
+                table_facts.append(tf)
+
+        lead = ""
+        concl = self._conclusion(clauses)
+        if concl:
+            lead += concl + " "
+        if table_facts:
+            lead += " ".join(table_facts) + " "
+
+        if len(parts) == 1:
+            refs = "依据：" + parts[0]
+        else:
+            refs = "依据以下条文：" + "；".join(parts)
+        out["answer"] = (lead + refs).strip()
 
         out["determinacy"] = "原文直引"
         out["confidence"] = "high" if res[0][0] >= 20 else ("medium" if res[0][0] >= 12 else "low")
@@ -174,6 +252,6 @@ class Pipeline:
         out = self.run(query)
         se = validate_output(out)
         ce = verify_citations(out, set(out.get("retrieved_cids", [])), self.by_cid)
-        for bad in check_value_fabricated(out, self.by_cid, self.tables_text):
+        for bad in check_value_fabricated(out, self.by_cid, self.tables_text, query):
             ce.append(("value_fabricated", bad))
         return out, se, ce
