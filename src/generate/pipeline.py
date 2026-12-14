@@ -192,6 +192,11 @@ class Pipeline:
         intent = classify_intent(query)
         rt = route(query)
         dom = domain(query)
+        if intent == "I1":
+            from src.v2.requirement_check import is_requirement_check_query
+            if is_requirement_check_query(query):
+                # V2 P2.7：统一入口——「某要求能否执行 / 可以吗」路由到 requirement_check 规则
+                return self._run_requirement_check(query, intent)
         if self.tenant_id != PLATFORM and intent == "I1":
             # V2 租户路径：search_libraries + merge_candidates（平台-only 路径保持不变）
             return self._run_v2(query, intent)
@@ -333,6 +338,83 @@ class Pipeline:
         out["llm_used"] = True
         out["llm_model"] = getattr(llm, "model", "")
         out["determinacy"] = "LLM语言层改写（引用/数值已校验）"
+
+    def _run_requirement_check(self, query, intent):
+        """V2 P2.7：requirement_check 接入主 Pipeline（平台-only 路径不变）。
+
+        - 最低标准只看平台强制规范；相关/合同提醒可看租户私有库（严格按 tenant_id 隔离）
+        - 未提供用户合同时输出「未提供合同：无法确认…」，GF 示范文本仅作参考
+        - LLM 仅可选抽取（use_llm 显式开启；失败回退规则）；比较/判定全部由规则完成
+        """
+        from src.v2.requirement_check import check_requirement, make_llm_extractor
+
+        tenant_corpus = load_support_corpus(self.tenant_id) if self.tenant_id != PLATFORM else []
+        extractor = None
+        extraction = {"llm_used": False, "source": "rule", "fallback": None}
+        if self.use_llm:
+            llm = self.llm if self.llm is not None else LLMClient()
+            if llm.configured:
+                extractor = make_llm_extractor(llm)
+            else:
+                extraction["fallback"] = "not_configured"
+        r = check_requirement(query, corpus=load_support_corpus(PLATFORM),
+                              tenant_corpus=tenant_corpus, tenant_id=self.tenant_id,
+                              extractor=extractor)
+        parsed = r.get("parsed", {})
+        if parsed.get("extract_source") == "llm":
+            extraction["llm_used"] = True
+            extraction["source"] = "llm"
+        elif extractor is not None:
+            if getattr(extractor, "last_error", None):
+                extraction["fallback"] = extractor.last_error
+            elif parsed.get("ok"):
+                extraction["source"] = "rule"          # 规则先解析成功，无需 LLM
+
+        executable = r["executable"]
+        if executable is None:
+            gate = "clarify"
+        else:
+            gate = "answer" if (r["clauses"] and r["citations"]) else "clarify"
+
+        out = {
+            "trace_id": trace_id(query, gate),
+            "intent": intent,
+            "gate": gate,
+            "answer": r["answer"],
+            "clauses": r["clauses"] if gate == "answer" else [],
+            "citations": r["citations"] if gate == "answer" else [],
+            "determinacy": "requirement_check 规则判定（executable=%s）" % (
+                "null" if executable is None else str(executable).lower()),
+            "confidence": "high" if gate == "answer" else "medium",
+            "retrieved_clauses": [c.get("clause_no") for c in r["clauses"]],
+            "retrieved_cids": list(r["citations"]),
+            "domain": domain(query),
+            "llm_used": False,
+            "llm_fallback": extraction["fallback"],
+            "tenant_id": self.tenant_id,
+            "gate_hint": "requirement_check",
+            "executable": executable,
+            "reason": r["reason"],
+            "contract_note": r["contract_note"],
+            "requirements_warnings": r["warnings"],
+            "standard_reminders": r["reminders"],
+            "decision_trace": r["trace"],
+            "requirement_check": {
+                "executable": executable,
+                "reason": r["reason"],
+                "parsed": r["parsed"],
+                "minimum_standards": r["minimum_standards"],
+                "related_standards": r["related_standards"],
+                "uncomparable": r["uncomparable"],
+                "differences": r["differences"],
+                "contract_note": r["contract_note"],
+                "reminders": r["reminders"],
+                "warnings": r["warnings"],
+                "citations": r["citations"],
+                "extraction": extraction,
+            },
+        }
+        return out
 
     def _run_v2(self, query, intent):
         """V2 租户路径（P2.5 接线）：两库同时检索 → merge_candidates → gate_hint。
