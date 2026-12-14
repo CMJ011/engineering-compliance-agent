@@ -60,7 +60,7 @@
 | V2-12 | **R0 可采性规则**：R0-1 强制底线；R0-2 推荐/地方/企业标准仅被合同/设计/主管部门明确采用或依规适用才作约束（否则 advisory）；R0-3 企业标准未纳入合同 → advisory/进 conflict；R0-4 失效/未核验/不适用 → 排除或 conflict；R0-5 同标准同版本平台优先、客户副本标 duplicate；R0-6 版本冲突 → conflict；R0-7 strictness 缺失 → conflict | 设计定稿（P2 实现） |
 | V2-13 | 租户安全与生命周期：`tenant_id` 白名单 `[a-z0-9_-]{1,32}`、禁止私有租户用 `platform`、路径穿越防护、`tenants/` 与 `data/runtime/decisions/` 进 `.gitignore`、删除租户命令 | **P1 已实现（C-30）** |
 | V2-14 | MVP 输入范围：文本层 PDF/docx/txt/JSONL；扫描件 OCR 不做，失败进 manual_review | 设计定稿 |
-| V2-15 | 评估扩展用例：C5-tenant 10~12（含未入合同更严企业标准/重复副本/旧版/底线/无 strictness/版本冲突）；T 组 ≥7（非法 id/穿越/删除/跨租户）；P 组 ≥5（默认不外发/显式开关/私有内容不入 LLM 请求/日志脱敏） | 设计定稿；**T 组已建（P1，tests/test_v2_tenancy.py 11 条）** |
+| V2-15 | 评估扩展用例：C5-tenant 12~14（含未入合同更严企业标准/重复副本/旧版/底线/无 strictness/版本冲突；甲方要求类见 V2-18）；T 组 ≥7（非法 id/穿越/删除/跨租户）；P 组 ≥5（默认不外发/显式开关/私有内容不入 LLM 请求/日志脱敏） | 设计定稿；**T 组已建（P1，tests/test_v2_tenancy.py 11 条）** |
 | V2-16 | **甲方明确要求**（非强制范围内按甲方明确要求执行；**优先级：强制规范底线 > 甲方明确要求 > 无甲方要求时同等适用取更严**）：schema `client_requirement` / `requirement_source`(contract/tender/design_change/client_instruction/enterprise_standard/oral) / `requirement_id` / `issued_by` / `issued_at` / `written`；输出必含 `client_requirement_applied` + `standard_reminders[]`（更严/更宽/合同冲突/招标冲突）；低于强制底线 → `admissible=false` 不能作合规结论；口头要求 → 记录并提示补书面确认；与合同/招标冲突 → 按甲方展示并提示书面变更/确认；未标记为甲方要求的上传规范 → 仅参考（advisory）并询问是否采纳 | 设计定稿；**P1 平台库已回填 6 字段默认值** |
 | V2-17 | **同标准版本规则**：同版本 → 平台已核验文本优先（仅解决底本，客户副本标 duplicate）；不同版本 + 甲方明确版本 → 按甲方版本 + 提醒现行/失效；不同版本无明确要求 → 按现行 `status=in_force`，判不了 → `conflict` | 设计定稿（P2） |
 | V2-18 | C5-tenant 扩至 **12~14 条**：甲方更宽（仍高于底线）/ 低于强制底线 / 口头要求 / 与合同·招标冲突 / 未标记规范 / 同版本副本 / 不同版本 / 未入合同企业标准 / 无 strictness / 版本冲突 | 待建（P2~P3） |
