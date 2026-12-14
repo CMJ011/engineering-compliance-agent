@@ -45,7 +45,7 @@ class TestEvalCases(unittest.TestCase):
 
     def test_category_distribution(self):
         self.assertEqual(Counter(c["category"] for c in self.cases),
-                         Counter({"C1": 6, "C2": 4, "C3": 5, "C4": 7}))
+                         Counter({"C1": 7, "C2": 4, "C3": 5, "C4": 6}))
 
     def test_should_refuse_matches_gate(self):
         for c in self.cases:
@@ -56,8 +56,8 @@ class TestEvalCases(unittest.TestCase):
 
     def test_should_refuse_total(self):
         n = sum(1 for c in self.cases if c["should_refuse"])
-        self.assertEqual(n, 9)
-        self.assertEqual(self.data["should_refuse_total"], 9)
+        self.assertEqual(n, 8)
+        self.assertEqual(self.data["should_refuse_total"], 8)
 
     def test_every_case_has_query_and_gold(self):
         for c in self.cases:
@@ -93,12 +93,17 @@ class TestEvalCases(unittest.TestCase):
         self.assertEqual(c["expect_clause"], ["4.0.6"])
         self.assertNotIn("4.0.8", c["expect_clause"])
 
-    def test_table_309_case_exists(self):
-        ids = {c["id"] for c in self.cases}
-        self.assertIn("C4-07", ids)
+    def test_table_309_case_is_numeric_now(self):
+        """表 3.0.9 已核对(verified=true)，C4-07 从拒答改为数值题。"""
         c = next(x for x in self.cases if x["id"] == "C4-07")
-        self.assertTrue(c["should_refuse"])
-        self.assertEqual(c["expect_gate"], "fallback")
+        self.assertFalse(c["should_refuse"])
+        self.assertEqual(c["expect_gate"], "answer")
+        self.assertEqual(c["expect_clause"], ["3.0.9"])
+        self.assertIn("8", c["gold"])
+        meta = json.loads((ROOT / "data" / "parsed" / "tables" / "3.0.9.json").read_text(encoding="utf-8"))
+        self.assertTrue(meta["verified"])
+        self.assertEqual(meta["status"], "rebuilt_verified")
+        self.assertEqual(len(meta["rows"]), 8)
 
     def test_no_cross_document_reference(self):
         """合同语料未入库时，gold 不得引用合同条款号（如「第 19 条」）。"""

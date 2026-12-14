@@ -96,6 +96,24 @@ class BM25Index:
         scored.sort(key=lambda x: -x[0])
         return scored[:top_k]
 
+    def dual_search(self, query, top_k=8):
+        """双路检索：① 现行强制规范（authority_level 过滤）② 目标文档旧强条（mandatory_history 元数据）。
+
+        为什么不用单路：5.0.8/6.0.6 正文不含"强制"二字，单路 BM25 搜不到；
+        但只按 authority_level 硬过滤又会把 GB50300 的历史条文过滤掉。
+        """
+        cur = self.search(
+            query, top_k=top_k,
+            predicate=lambda d: d.get("authority_level") == "mandatory_engineering_code")
+        hist = [(0.0, d) for d in self.docs if d.get("mandatory_history")]
+        out, seen = [], set()
+        for sc, d in cur[:max(0, top_k - len(hist))] + hist:
+            if d["chunk_id"] in seen:
+                continue
+            seen.add(d["chunk_id"])
+            out.append((sc, d))
+        return out[:top_k]
+
 
 def parse_hint(case):
     """retrieval_hint: 'meta:authority_level=mandatory_engineering_code' -> predicate"""

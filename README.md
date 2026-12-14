@@ -15,11 +15,11 @@
 | 解析器 · GB 50300 | `src/ingest/parse_gb50300.py` | 条文级切块，52/52 条无缺号；OCR 文本修正；表格剥离；公告抽取 |
 | 解析器 · GB 55032 | `src/ingest/parse_gb55032.py` | 68 条正文 + 1 条公告；全文强制 |
 | 条文块 · GB 50300 | `data/parsed/GB50300-2013.clauses.jsonl` | 92 条（正文 52 / 说明 35 / 附录 4 / 公告 1） |
-| 条文块 · GB 55032 | `data/parsed/GB55032-2022.clauses.jsonl` | 69 条（正文 68 / 公告 1） |
-| 剥离的表格 | `data/parsed/tables/3.0.9.table.raw.txt` | 表 3.0.9 已从 3.0.9 条文正文剥离；重建草稿 `3.0.9.json` 的 `verified=false`（**未核对前不得引用数值**） |
+| 条文块 · GB 55032 | `data/parsed/GB55032-2022.clauses.jsonl` | 69 条（正文 68 / 公告 1）；**正文未官方核验**（官方 PDF 图片版，来源建标库 HTML） |
+| 表 3.0.9 | `data/parsed/tables/3.0.9.json` | 已对照 PDF 第 12 页核对 8 行 → **`verified=true`**，chunk `table_status=rebuilt_verified` |
 | 解析报告 | `data/parsed/*.parse_report.json` | 命中率、OCR 修复、表格剥离、强条口径 |
 | 语料登记 | `data/raw/SOURCE.md` | 来源 / URL / SHA-256 / **标准状态最后核验日期** / 强条效力依据 / 合规声明 |
-| 评估集 v0.2 | `eval/cases_v0.json` | 22 条，4 类，含 9 条"应拒答"题 |
+| 评估集 v0.3 | `eval/cases_v0.json` | 22 条（C1 7 / C2 4 / C3 5 / C4 6），含 8 条"应拒答"题 |
 | 判定标准 | `docs/what_is_correct.md` | 6 项检查 + 3 条红线 |
 | Day 0 报告 | `docs/day0_report.md` | 数字、清洗规则、待办 |
 
@@ -35,9 +35,9 @@
 | 指标 | 值 |
 |---|---|
 | 索引条数 | 124（GB50300 正文 52 + 附录 4；GB55032 正文 68） |
-| 条文命中率@8 | **12/13 = 92.3%** |
-| 首条命中率 | 8/13 = 61.5% |
-| 失败 1 条 | C3-02（跨文档 + 强条废止，需双路检索） |
+| 条文命中率@8 | **14/14 = 100%** |
+| 首条命中率 | 9/14 = 64.3% |
+| 双路检索 | C3-02 已修复（authority_level 过滤 + mandatory_history 元数据），hit@8 PASS |
 
 详见 `eval/day1_baseline.md`
 
@@ -52,7 +52,9 @@ engineering-compliance-agent/
 ├─ README.md
 ├─ docs/
 │  ├─ what_is_correct.md        # 什么叫"答对"（判定标准，先看这个）
-│  └─ day0_report.md            # Day 0 解析报告
+│  ├─ day0_report.md            # Day 0 解析报告
+│  ├─ backlog.md                # 未完成事项（不悄悄改状态）
+│  └─ gap_analysis.md           # V2 缺口分析（只分析不实现）
 ├─ data/
 │  ├─ raw/
 │  │  ├─ SOURCE.md              # 来源登记 + 效力状态总表 + OCR 错字清单
@@ -69,7 +71,8 @@ engineering-compliance-agent/
 │        ├─ 3.0.9.table.raw.txt           # 从 3.0.9 正文剥离的表格原文
 │        └─ 3.0.9.json                    # 重建草稿（verified=false）
 ├─ eval/
-│  └─ cases_v0.json             # 22 条评估集
+│  ├─ cases_v0.json             # 22 条评估集（v0.3）
+│  └─ day1_baseline.md          # S-1 基线报告
 ├─ src/ingest/
 │  ├─ parse_gb50300.py
 │  └─ parse_gb55032.py

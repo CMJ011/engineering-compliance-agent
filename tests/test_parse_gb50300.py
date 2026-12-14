@@ -113,7 +113,7 @@ class TestParseGB50300(unittest.TestCase):
     def test_table_309_is_detached_from_text(self):
         c = next(x for x in self.body if x["clause_no"] == "3.0.9")
         self.assertTrue(c.get("has_table"))
-        self.assertEqual(c.get("table_status"), "raw_needs_rebuild")
+        self.assertEqual(c.get("table_status"), "rebuilt_verified")
         # 危险数字（表格内容）绝不能混进条文正文
         self.assertNotIn("2~15", c["text"])
         self.assertNotIn("151~280", c["text"])

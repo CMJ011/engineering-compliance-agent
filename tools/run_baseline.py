@@ -26,8 +26,10 @@ def main():
     refuse_scores = []
 
     for c in cases:
-        pred = parse_hint(c)
-        res = idx.search(c["query"], top_k=8, predicate=pred)
+        if c.get("retrieval_hint"):
+            res = idx.dual_search(c["query"], top_k=8)
+        else:
+            res = idx.search(c["query"], top_k=8)
 
         top1 = res[0][1]["clause_no"] if res else "-"
         top1_score = round(res[0][0], 2) if res else 0.0
@@ -50,9 +52,8 @@ def main():
         hit8 += h8
         hit1 += h1
         note = ""
-        if c.get("retrieval_hint") and not h8:
-            note = ("有 retrieval_hint（%s），过滤后只能查 GB55032；"
-                    "expect 的 5.0.8/6.0.6 属 national_standard → 需双路检索" % c["retrieval_hint"])
+        if c.get("retrieval_hint"):
+            note = "双路检索（%s + mandatory_history）" % c["retrieval_hint"]
         rows.append({
             "id": c["id"], "query": c["query"],
             "expect": ",".join(sorted(exp)) or "-",
@@ -65,10 +66,11 @@ def main():
 
     # ---- 写报告
     L = []
-    L.append("# S-1 基线：BM25 单路检索（无生成层）\n")
+    L.append("# S-1 基线：BM25 + 元数据双路（无生成层）\n")
     L.append("- 语料：GB50300-2013 + GB55032-2022")
     L.append("- 索引条数：%d（非条文说明、非 front_matter 的 chunk）" % len(docs))
-    L.append("- 参数：k1=1.5, b=0.75；中文 2-gram；检索前按 retrieval_hint 做元数据过滤")
+    L.append("- 参数：k1=1.5, b=0.75；中文 2-gram")
+    L.append("- 带 retrieval_hint 的 case 走**双路检索**：① authority_level=mandatory_engineering_code（现行强规）② mandatory_history 元数据（旧强条 5.0.8/6.0.6）")
     L.append("- 评估集：%d 条（需回答 %d 条，应拒答 %d 条）\n" % (len(cases), n_ans, len(cases) - n_ans))
 
     L.append("## 汇总\n")

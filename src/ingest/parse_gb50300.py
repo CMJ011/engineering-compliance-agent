@@ -372,6 +372,22 @@ def gaps(clauses):
     return out
 
 
+
+def apply_table_status(clauses):
+    """若 tables/<clause>.json 存在，用它的 verified 状态覆盖 table_status。"""
+    for c in clauses:
+        if not c.get("has_table"):
+            continue
+        jf = TABLES_DIR / f"{c['clause_no']}.json"
+        if not jf.exists():
+            continue
+        try:
+            meta = json.loads(jf.read_text(encoding="utf-8"))
+            c["table_status"] = "rebuilt_verified" if meta.get("verified") else "rebuilt_unverified"
+        except Exception:
+            pass
+
+
 def main():
     clauses, review, skipped_toc = parse()
     raw_text = RAW.read_text(encoding="utf-8", errors="ignore")
@@ -379,6 +395,8 @@ def main():
     if ann:
         clauses.insert(0, ann)
     OUT.parent.mkdir(parents=True, exist_ok=True)
+
+    apply_table_status(clauses)
 
     with OUT.open("w", encoding="utf-8") as f:
         for c in clauses:

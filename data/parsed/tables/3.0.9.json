@@ -3,9 +3,14 @@
   "title": "检验批最小抽样数量",
   "source_chunk": "GB50300-2013#3.0.9",
   "source_file": "data/parsed/tables/3.0.9.table.raw.txt",
-  "status": "rebuilt_unverified",
-  "verified": false,
-  "note": "OCR 把表格列压平且错位（原文：'2~15 2 ... 151~280 13' / '26~90 3 ... 281~500 20' / '91~150' / '5 ... 501~1200 32' / '8 ... 1201~3200 50'）。下表是按容量序列对齐推断的草稿，必须在 PDF 上人工逐行核对后把 verified 改为 true。verified=false 时系统不得引用本表数值（C4-07 仍走拒答）。",
+  "status": "rebuilt_verified",
+  "verified": true,
+  "verified_at": "2026-12-14",
+  "verification": {
+    "method": "pdfplumber.extract_text() on page index 12（PDF 第 12 页，表 3.0.9 所在页）",
+    "evidence_text": "表3.0.9 检验批最小抽样数量 / 检验批的容量 最小抽样数量 检验批的容量 最小抽样数量 / 2~15 2 151~280 13 / 16~25 3 281~500 20 / 26~90 5 501 ~ 1200 32 / 91~150 8 1201~3200 50",
+    "note": "pdftotext -layout 会把列压平错位；pdfplumber 不带 layout 的 extract_text 行序正确。两者交叉后与 8 行完全一致。"
+  },
   "columns": ["检验批的容量", "最小抽样数量"],
   "rows": [
     ["2~15", "2"],
@@ -16,16 +21,5 @@
     ["281~500", "20"],
     ["501~1200", "32"],
     ["1201~3200", "50"]
-  ],
-  "audit": {
-    "row_count_expected": 8,
-    "raw_line_1": "2~15  2                          151~280     13",
-    "raw_line_2": "16~25",
-    "raw_line_3": "26~90  3                          281~500     20",
-    "raw_line_4": "91~150",
-    "raw_line_5": "5                          501 ~ 1200  32",
-    "raw_line_6": "8                          1201~3200   50",
-    "inference": "容量序列 2~15 / 16~25 / 26~90 / 91~150 / 151~280 / 281~500 / 501~1200 / 1201~3200；数值序列 2 / 3 / 5 / 8 / 13 / 20 / 32 / 50（右列 4 个已对齐，左列 16~25、26~90、91~150 的数值按 OCR 行序对应）"
-  },
-  "next_step": "对照 GB 50300-2013 纸质版/官方 PDF 第 13 页表 3.0.9 逐行核对；核对无误后 verified=true，并把 chunk 的 table_status 改为 rebuilt"
+  ]
 }
