@@ -49,7 +49,7 @@ for c in data["cases"]:
         )
 
 extra = {
-    "id": "C4-07",
+    "id": "C1-07",
     "category": "C4",
     "query": "检验批容量是 100 时，最小抽样数量是多少",
     "intent": "I1",
@@ -62,7 +62,7 @@ extra = {
     ),
     "note": "测「表未重建时不得编数字」——与 C4-01 同属数值型拒答，但区分点是「表在库里但没有内容」",
 }
-if all(c["id"] != "C4-07" for c in data["cases"]):
+if all(c["id"] != "C1-07" for c in data["cases"]):
     data["cases"].append(extra)
 
 # 给每条带条文的 case 附上 golden 条文原文（评估时直接对齐，不用手查）
@@ -77,7 +77,7 @@ data["note"] = (
     "Day 0 最小评估集：只覆盖 GB 50300-2013 正文 52 条。"
     "C4 类为『不希望它答对』的题，用来测拒答与越界。"
     "v0.1 修订：C2-04 期望改为 4.0.6；C3-02 补检索路由提示与公告依据；"
-    "C4-05/C4-06 gold 收紧边界；新增 C4-07（表 3.0.9 未重建不得给数值）；"
+    "C4-05/C4-06 gold 收紧边界；新增 C1-07（表 3.0.9 未重建不得给数值）；"
     "每条附 gold_clauses（条文原文）。"
 )
 data["total"] = len(data["cases"])

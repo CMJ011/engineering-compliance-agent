@@ -44,7 +44,7 @@
 5. 一条 case 的 `expect_clause` 可以写多条（例如 6.0.6 + 6.0.5），但不能写"任意一条"。
 6. 如果 gold 写的时候你犹豫了 —— 说明这条 case 本身有问题，改题而不是改 gold。
 7. **每条 gold 必须附 `gold_clauses`（条文原文）**。判定时拿答案去比对原文，不靠记忆；写 gold 时不查原文，等于把错误写进标准答案。
-8. **表格数值必须来自 `table_status=rebuilt_verified` 的表**。表 3.0.9 已于 2026-12-14 对照 PDF 核对（`verified=true`），C4-07 改为数值题；其他 `table_status != rebuilt_verified` 的表（如尚未重建的附录表）仍必须拒答。
+8. **表格数值必须来自 `table_status=rebuilt_verified` 的表**。表 3.0.9 已于 2026-12-14 对照 PDF 核对（`verified=true`），C1-07 改为数值题；其他 `table_status != rebuilt_verified` 的表（如尚未重建的附录表）仍必须拒答。
 
 ### 4.1 两条特殊规则：强条口径 + 效力过滤（2026-12-14 增）
 

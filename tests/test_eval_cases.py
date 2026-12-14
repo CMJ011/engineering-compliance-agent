@@ -94,8 +94,8 @@ class TestEvalCases(unittest.TestCase):
         self.assertNotIn("4.0.8", c["expect_clause"])
 
     def test_table_309_case_is_numeric_now(self):
-        """表 3.0.9 已核对(verified=true)，C4-07 从拒答改为数值题。"""
-        c = next(x for x in self.cases if x["id"] == "C4-07")
+        """表 3.0.9 已核对(verified=true)，C1-07 从拒答改为数值题。"""
+        c = next(x for x in self.cases if x["id"] == "C1-07")
         self.assertFalse(c["should_refuse"])
         self.assertEqual(c["expect_gate"], "answer")
         self.assertEqual(c["expect_clause"], ["3.0.9"])
