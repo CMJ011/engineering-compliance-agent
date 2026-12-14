@@ -8,7 +8,7 @@
 
 ## 当前状态
 
-**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`）；V2 Phase 0 设计定稿 + **P1 租户骨架完成**（tenant_id 强制过滤 / 租户管理 / 删除租户 / schema v2 回填 / T 组 11 条，122 tests）；P2~P4 未开始，待确认**
+**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`）；V2 Phase 0 设计定稿（含甲方明确要求优先级：强制底线 > 甲方明确要求 > 更严）+ **P1 租户骨架完成**（tenant_id 强制过滤 / 租户管理 / 删除租户 / schema v2 回填 / T 组 11 条，122 tests）；P2~P4 未开始，待确认**
 
 | 产物 | 位置 | 说明 |
 |---|---|---|

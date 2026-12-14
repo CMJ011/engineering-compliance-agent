@@ -90,8 +90,12 @@ class TestLoadersRequireTenant(unittest.TestCase):
             self.assertFalse(str(c.get("source_type", "")).startswith("client_"), c["chunk_id"])
             for k in ("tenant_id", "version", "mandatory", "contract_included", "verification_status",
                       "binding_status", "issuer", "scope", "jurisdiction",
-                      "requirement_key", "strictness", "duplicate_of", "duplicate_status"):
+                      "requirement_key", "strictness", "duplicate_of", "duplicate_status",
+                      "client_requirement", "requirement_source", "requirement_id",
+                      "issued_by", "issued_at", "written"):
                 self.assertIn(k, c, "%s missing %s" % (c["chunk_id"], k))
+            self.assertIs(c["client_requirement"], False, c["chunk_id"])
+            self.assertIsNone(c["requirement_source"], c["chunk_id"])
             self.assertIn(c["binding_status"], ("mandatory", "recommended", "template", "client_binding"))
             self.assertIn(c["verification_status"], ("verified", "unverified", "manual_review"))
             self.assertIn(c["duplicate_status"], ("original", "duplicate", "unknown"))

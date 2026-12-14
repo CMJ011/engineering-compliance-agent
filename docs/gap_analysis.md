@@ -62,6 +62,15 @@
 | **R0-5 同标准同版本重复** | 同一标准号 + 同一版本同时存在于平台库与私有库 → **平台优先**（平台为权威文本）；客户副本标 `duplicate_of=<平台 chunk_id>`、`duplicate_status=duplicate`，不进入并列候选 |
 | **R0-6 版本冲突** | 同标准号不同版本、无法按 `effective_from`/`status` 判定现行有效版本 → `conflict`（两版并列 + 日期），不硬判 |
 | **R0-7 strictness 缺失** | 两库同事项需要比较「更严」但任一方无结构化 `strictness` → **不硬判，进 `conflict`** |
+| **R0-8 甲方明确要求（优先级）** | 非强制范围内按**甲方明确要求**执行（即使来自未纳入合同的企业标准，也作为项目要求）；**优先级：强制规范底线 > 甲方明确要求 >（无甲方明确要求时）同等适用取更严**。<br>· 低于强制底线 → `admissible=false`，不能作合规结论；<br>· 与合同/招标文件冲突 → 按甲方展示 + `standard_reminders[]` 提示需书面变更/确认；<br>· 口头要求（`written=false`）→ 记录并提示补书面确认；<br>· 上传规范未标记为甲方要求 → 仅参考（advisory）并**询问是否采纳为甲方要求** |
+
+### 2.2 同标准多版本 / 重复副本
+
+| 情形 | 处理 |
+|---|---|
+| 同标准**同版本**（平台 + 私有各一份） | **平台已核验文本优先**（仅解决底本选择，不改变适用性）；客户副本标 `duplicate_of=<平台 chunk_id>`、`duplicate_status=duplicate`，不进入并列候选 |
+| 同标准**不同版本**，甲方明确要求某版本 | 采用甲方要求的版本，并在 `standard_reminders[]` 提醒该版本的现行 / 失效状态（已被替代 / 废止 / 部分废止） |
+| 同标准**不同版本**，无甲方明确要求 | 按 `status=in_force` 的现行版本；无法判定哪版现行（或均现行/均有效）→ `conflict`（两版并列 + 生效日期） |
 
 | 项 | 内容 |
 |---|---|
@@ -85,6 +94,11 @@
 - **低于强制底线的选项**：`admissible=false` + `admissible_reason="lower_than_mandatory_floor"`，**标不可采用**，不能被选为结论依据。
 - **客户选择**：写出 `chosen_option_id` + `chosen_by` + `reason` 到决策日志（V2-4）；同一冲突再次出现时先展示上次选择（可改选）。
 - **不硬答红线**：`gate=conflict` 时**不得输出单一结论**（答案体只列并列项与差异点）。
+- **输出必含字段**（应用了甲方要求时）：
+  - `client_requirement_applied: bool` —— 本次结论是否按甲方明确要求得出；
+  - `standard_reminders[]` —— 相关规范提醒：`{ref, doc_id, clause_no, relation: "stricter"|"looser"|"contract_conflict"|"tender_conflict", note}`（更严 / 更宽 / 合同冲突 / 招标冲突，供甲方知晓风险）；
+  - `client_requirement: {requirement_id, requirement_source, issued_by, issued_at, written}` —— 留痕（口头要求 `written=false` 时附「请补书面确认」提示）。
+- **未标记为甲方要求的上传规范**：仅 `advisory`（参考），输出 `ask_adopt: true` 询问「是否采纳为甲方要求？」；未确认前不按甲方要求执行、不自动胜出。
 - **评估**：C5 已建 10 条（C5-01~10，合同文件间冲突，`eval/c5_cases.json`）；V2 扩展 **C5-tenant**（客户规范 vs 平台规范，见 §5）。
 
 ## 4. 数据字段（chunk schema v2；全部可选字段向后兼容）
@@ -108,6 +122,12 @@
 | `scope` | string | 如 `全国·建筑工程` / `广东省·房屋建筑` / `项目专用` | 适用范围描述（与 `jurisdiction` 配合，并列展示必填） |
 | `duplicate_of` | string / null | 权威副本的 chunk_id | R0-5：同标准同版本时指向平台 chunk |
 | `duplicate_status` | enum | `original` / `duplicate` / `unknown` | R0-5 去重状态 |
+| `client_requirement` | bool | `true/false` | 该条/该要求是否**甲方明确要求**（项目要求） |
+| `requirement_source` | enum / null | `contract` / `tender` / `design_change` / `client_instruction` / `enterprise_standard` / `oral` | 甲方要求的来源 |
+| `requirement_id` | string / null | 如 `CR-2026-001` | 甲方要求编号（留痕，可引用） |
+| `issued_by` | string / null | 如 `甲方代表` / `<单位>` | 甲方要求的提出人/单位 |
+| `issued_at` | date / null | `YYYY-MM-DD` | 甲方要求提出日期 |
+| `written` | bool / null | `true`=书面；`false`=口头（**需提示补书面确认**） | 是否书面确认 |
 
 `strictness` 方向语义在实现中固定：`direction="min"` 表示数值越大越严（如 合格点率 ≥ 95%）；`direction="max"` 表示数值越小越严（如 缺陷责任期 ≤ 24 个月）；`ordinal` 越小越严且必须带 `source`。
 **现有字段保留**：`chunk_id, doc_id, doc_version, doc_title, part, hierarchy, clause_no, title, clause_type, text, is_front_matter, source, binding_note, paired_*`。
@@ -118,7 +138,7 @@
 | 评估 | 内容 | 数量 | 验收 |
 |---|---|---|---|
 | 既有回归 | 标准 22 条（cases_v0）+ B-25 合同 10 条 + C5 10 条 | 42 | 无退化（hit@8 14/14、gate 22/22、L1 22/22、required_facts 14/14；B25 10/10；C5 10/10） |
-| **C5-tenant** | 10~12 条：客户地方标准 vs 平台国标（同等适用取更严 / 互补 / 拒答）；**未纳入合同的更严企业标准只作 advisory / 进 conflict**；客户**旧版/被替代**标准；客户**重复副本**（同标准同版本 → 平台优先、标 duplicate）；**低于强制底线不可选**；**无 strictness → conflict**；版本冲突无法判 → conflict | 10~12 | 规则能判的 100% 口径正确；判不了的 100% 进 `conflict`（不得硬答）；低于底线 100% 标 `admissible=false`；重复副本 0 进入并列 |
+| **C5-tenant** | 12~14 条：客户地方标准 vs 平台国标（同等适用取更严 / 互补 / 拒答）；**甲方明确要求更宽（仍高于底线）→ 按甲方 + reminders 标「更宽」**；**甲方要求低于强制底线 → `admissible=false` 不可作合规结论**；**口头要求（`written=false`）→ 记录 + 提示补书面确认**；**甲方要求与合同/招标冲突 → 按甲方展示 + 提醒书面变更/确认**；**未标记为甲方要求的上传规范 → advisory + 询问是否采纳**；**同版本副本 → 平台核验优先 + duplicate**；**不同版本（甲方指定旧版 → 提醒失效；无指定 → 现行或 conflict）**；**未纳入合同的更严企业标准（未标甲方要求）→ advisory/conflict**；**无 strictness → conflict**；版本冲突 → conflict | 12~14 | 规则能判的 100% 口径正确；判不了的 100% 进 `conflict`（不得硬答）；低于底线 100% 标 `admissible=false`；应用甲方要求时 100% 带 `client_requirement_applied` + `standard_reminders[]`；重复副本 0 进入并列 |
 | **T（租户隔离）** | 跨租户读取/检索、平台库误收私有 chunk、**非法 tenant_id（大写 / `platform` / 空格 / 超长）**、**路径穿越 `../`**、**删除租户后不可检索**、私有 chunk 是否可被平台题召回 | ≥7 | 全部 = 0 命中 / 0 残留；非法 id 与穿越 100% 拒绝（红线） |
 | **P（隐私）** | 默认不调用外部 LLM（mock 断言调用 0 次）；显式开关才调用；**私有库内容不进入外部 LLM 请求体**；日志中密钥/PII 脱敏 | ≥5 | 默认外发次数 = 0（红线） |
 

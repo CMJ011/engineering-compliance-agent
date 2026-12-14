@@ -54,6 +54,13 @@ def backfill(c):
     c.setdefault("strictness", None)
     c.setdefault("duplicate_of", None)
     c.setdefault("duplicate_status", "original")
+    # 甲方明确要求字段（V2 Phase 0 补充；平台基准库无甲方要求 → 默认 False/None）
+    c.setdefault("client_requirement", False)
+    c.setdefault("requirement_source", None)
+    c.setdefault("requirement_id", None)
+    c.setdefault("issued_by", None)
+    c.setdefault("issued_at", None)
+    c.setdefault("written", None)
     return c
 
 
