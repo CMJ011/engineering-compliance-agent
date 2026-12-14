@@ -4,3 +4,4 @@ run_s2 exit=0
 run_b25 exit=0
 run_c5 exit=0
 run_c5_tenant exit=0
+demo exit=0

@@ -51,15 +51,15 @@ answer: 不可执行：该要求低于强制规范底线，不能作为合规结
 ==============================================================================
 STEP 8  冲突并列 gate=conflict + options + 客户选择 --resolve（JSONL 决策日志）
 $ E:\Python3.10.10\python.exe F:\engineering-compliance-agent\tools\run_v2_query.py --tenant demo-acme --query 检验批质量应按主控项目和一般项目验收，甲方另有要求怎么执行
-gate: conflict | gate_hint: conflict_required | decision_id: D-881299c74301
+gate: conflict | gate_hint: conflict_required | decision_id: D-ba4662a03574
 options: [('OPT-1', 'CR-DEMO-02#5.0', False, 'unverifiable_against_mandatory_floor'), ('OPT-2', 'GB55032-2022#4.2.2', True, '')]
 clauses/citations: [] []
 answer: 检测到条款冲突：已并列列出可选条文（详见 options），请客户选择；系统已记录本次冲突，不输出单一结论。
-$ E:\Python3.10.10\python.exe F:\engineering-compliance-agent\tools\run_v2_choose.py --tenant demo-acme --decision D-881299c74301 --option OPT-2 --by 张工 --reason 按强制规范执行 --resolve
+$ E:\Python3.10.10\python.exe F:\engineering-compliance-agent\tools\run_v2_choose.py --tenant demo-acme --decision D-ba4662a03574 --option OPT-2 --by 张工 --reason 按强制规范执行 --resolve
 resolved gate: answer | chosen: OPT-2 | citations: ['GB55032-2022#4.2.2'] | llm_used: False
 resolved answer: 【客户选择 OPT-2】依据《建筑与市政工程施工质量控制通用规范》第 4.2.2 条（GB55032-2022）：检验批质量应按主控项目和一般项目验收,并应符合下列规定，1、主控项目和一般项目的确定应符合国家现行强制性工程建设规范和现行相关标准的规定。2，主控项目的质量经抽样检验应全部合格，3 一般项目的质量应符合国家现行相关标准的规定、4 应具有完整的施工操作依据和质量验收记录，（选择人：张工；
 $ E:\Python3.10.10\python.exe F:\engineering-compliance-agent\tools\run_v2_query.py --tenant demo-acme --query 检验批质量应按主控项目和一般项目验收，甲方另有要求怎么执行
-previous_choice: {'decision_id': 'D-881299c74301', 'chosen_option_id': 'OPT-2', 'chosen_by': '张工', 'resolved': True}
+previous_choice: {'decision_id': 'D-ba4662a03574', 'chosen_option_id': 'OPT-2', 'chosen_by': '张工', 'resolved': True}
 previous answer? True
 decision log: data\runtime\decisions\demo-acme\2026-12-14.jsonl | lines: 4
 
