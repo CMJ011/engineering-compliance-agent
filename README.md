@@ -41,7 +41,20 @@
 
 详见 `eval/day1_baseline.md`
 
-**下一步**：S-2 —— 引用三校验 + 结构化生成（Day 3）
+### S-2 结果（结构化生成 + 引用三校验，模板无 LLM）
+
+| 指标 | 值 | 门槛 |
+|---|---|---|
+| schema 合法率 | 22/22 | ≥98% PASS |
+| **引用越界率（红线）** | **0** | =0 PASS |
+| 引用不存在 / 支持性失败 | 0 / 0 | PASS |
+| 门控准确率 | 21/22 = 95.5% | — |
+| 答案 top1 命中期望条文 | 9/15 | — |
+
+失败 1 条：C4-03（"混凝土强度等级怎么评定"）被 answer，应为 fallback → backlog B-15。
+详见 `eval/day2_s2_report.md`
+
+**下一步**：S-3 —— 合同语料入库 + 条款优先级裁决
 
 ---
 
@@ -72,10 +85,12 @@ engineering-compliance-agent/
 │        └─ 3.0.9.json                    # 已核对（verified=true，8 行）
 ├─ eval/
 │  ├─ cases_v0.json             # 22 条评估集（v0.3）
-│  └─ day1_baseline.md          # S-1 基线报告
-├─ src/ingest/
-│  ├─ parse_gb50300.py
-│  └─ parse_gb55032.py
+│  ├─ day1_baseline.md          # S-1 基线报告
+│  └─ day2_s2_report.md         # S-2 报告（生成 + 引用三校验）
+├─ src/
+│  ├─ ingest/                   # parse_gb50300.py / parse_gb55032.py
+│  ├─ retrieval/bm25.py         # BM25 + 元数据双路
+│  └─ generate/                 # schema.py（引用三校验）/ pipeline.py
 ├─ tests/
 └─ tools/
 ```

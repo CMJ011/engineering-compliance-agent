@@ -1,0 +1,68 @@
+# -*- coding: utf-8 -*-
+"""S-2 结构化输出 schema + 引用三校验（存在性 / 集合内 / 支持性）。
+
+不依赖外部 LLM：生成层先用确定性模板（原文直引），保证可复跑；
+LLM 只会在下一步替换 `compose_answer` 的措辞部分。
+"""
+import hashlib
+
+REQUIRED = ("trace_id", "intent", "gate", "answer", "clauses", "citations",
+            "determinacy", "confidence")
+GATES = ("answer", "clarify", "fallback")
+
+
+def validate_output(o):
+    """schema 校验：返回错误列表（空 = 合法）。"""
+    errs = []
+    for k in REQUIRED:
+        if k not in o:
+            errs.append("missing_field:" + k)
+    if o.get("gate") not in GATES:
+        errs.append("bad_gate:" + str(o.get("gate")))
+    if o.get("gate") == "answer":
+        if not o.get("clauses"):
+            errs.append("answer_without_clauses")
+        if not o.get("citations"):
+            errs.append("answer_without_citations")
+    if o.get("gate") == "fallback":
+        if o.get("clauses"):
+            errs.append("fallback_with_clauses")
+        if o.get("citations"):
+            errs.append("fallback_with_citations")
+    for c in o.get("clauses", []):
+        for k in ("clause_no", "doc", "text", "chunk_id"):
+            if k not in c:
+                errs.append("clause_missing:" + k)
+    return errs
+
+
+def verify_citations(o, retrieved_cids, corpus):
+    """引用三校验。
+
+    1. 存在性：citation 必须存在于语料
+    2. 集合内：citation 必须在本轮召回集合里（不是"库里有就行"）
+    3. 支持性：clauses[].text 必须是 cited 条文原文（此处为原文直引，做子串校验）
+
+    返回 [(code, detail), ...]
+    """
+    errs = []
+    for cid in o.get("citations", []):
+        if cid not in corpus:
+            errs.append(("cite_not_exist", cid))
+        elif cid not in retrieved_cids:
+            errs.append(("cite_oob", cid))
+    for c in o.get("clauses", []):
+        cid = c.get("chunk_id")
+        if cid and cid in corpus:
+            src = corpus[cid]["text"]
+            cited = c.get("text", "")
+            if not cited or (cited not in src and src not in cited):
+                errs.append(("unsupported", cid))
+    return errs
+
+
+def trace_id(query, gate):
+    return hashlib.md5((query + "|" + gate).encode("utf-8")).hexdigest()[:10]
+
+
+__all__ = ["validate_output", "verify_citations", "trace_id", "REQUIRED", "GATES"]
