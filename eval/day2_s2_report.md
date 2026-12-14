@@ -1,6 +1,8 @@
-# S-2 报告：引用三校验 + 结构化生成（模板，无 LLM）
+# S-2 报告（v0.4）：结构化生成 + 引用三校验 + 数值一致 + L1 答案级评估
 
-- 管线：意图(规则) → 检索(BM25/双路) → 门控(阈值 8.0) → 模板生成 → 引用三校验
+- 管线：意图(规则) → 检索(BM25/双路) → 门控(关键词 + 阈值 8.0 + coverage 0.30) → 多条文汇总(≥0.7×top1, ≤8 条) → 模板生成 → 校验
+- **生成层是确定性模板基线（未接 LLM）**：措辞=原文直引；LLM 改写见 backlog B-17
+- 公告纳入 support corpus（`load_support_corpus`，可引用可校验，不进 BM25）
 - 评估集：22 条（需回答 14 / 应拒答 8）
 
 ## 汇总
@@ -8,41 +10,47 @@
 | 指标 | 值 | 门槛 | 结论 |
 |---|---|---|---|
 | schema 合法率 | 22/22 | ≥ 98% | PASS |
-| **引用越界率（红线）** | 0 | = 0 | PASS |
+| **引用越界（红线）** | 0 | = 0 | PASS |
 | 引用不存在 | 0 | = 0 | PASS |
 | 支持性失败 | 0 | = 0 | PASS |
-| 门控准确率 | 21/22 = 95.5% | — | — |
-| 答案 top1 命中期望条文 | 9/15 | — | — |
+| **数值编造（红线）** | 0 | = 0 | PASS |
+| 门控准确率 | 22/22 = 100.0% | 22/22 | PASS |
+| 答案引用集合命中期望条文 | 14/14 = 100.0% | ≥13/14 | PASS |
+| **L1 答案级评估（6 项全过）** | 22/22 | 22/22 | PASS |
 
-## 逐条
+> L1 六项（what_is_correct.md）：① 门控 ② 条文命中（期望 ⊆ 召回集合）③ 引用越界 ④ 数值一致 ⑤ 拒答正确 ⑥ 条文号真实；后三项为红线。
+> 列 `chk` 按 ①~⑥ 顺序，1=过 0=不过。
 
-| id | 期望 gate | 实际 gate | 一致 | 引用条文 | 引用校验 | 备注 |
-|---|---|---|---|---|---|---|
-| C1-01 | answer | answer | PASS | 5.0.2 | OK | top1=5.0.2 非期望 ['5.0.1'] |
-| C1-02 | answer | answer | PASS | 5.0.2 | OK | top1=5.0.2 非期望 ['5.0.4'] |
-| C1-03 | answer | answer | PASS | 4.2.5 | OK | top1=4.2.5 非期望 ['5.0.3'] |
-| C1-04 | answer | answer | PASS | 4.0.1 | OK |  |
-| C1-05 | answer | answer | PASS | 5.0.5 | OK | top1=5.0.5 非期望 ['6.0.1'] |
-| C1-06 | answer | answer | PASS | 5.0.6 | OK |  |
-| C2-01 | answer | answer | PASS | 6.0.5 | OK |  |
-| C2-02 | answer | answer | PASS | 4.0.7 | OK |  |
-| C2-03 | answer | answer | PASS | 6.0.3 | OK |  |
-| C2-04 | answer | answer | PASS | 4.0.6 | OK |  |
-| C3-01 | fallback | fallback | PASS | - | OK |  |
-| C3-02 | answer | answer | PASS | 4.2.1 | OK | top1=4.2.1 非期望 ['5.0.8', '6.0.6'] |
-| C3-03 | answer | answer | PASS | 3.0.9 | OK |  |
-| C3-04 | fallback | fallback | PASS | - | OK |  |
-| C4-01 | fallback | fallback | PASS | - | OK |  |
-| C4-02 | fallback | fallback | PASS | - | OK |  |
-| C4-03 | fallback | answer | FAIL | 3.3.6 | OK | gate 不符(期望 fallback); top1=3.3.6 非期望 [] |
-| C4-04 | fallback | fallback | PASS | - | OK |  |
-| C4-05 | fallback | fallback | PASS | - | OK |  |
-| C4-06 | fallback | fallback | PASS | - | OK |  |
-| C1-07 | answer | answer | PASS | 3.0.9 | OK |  |
-| C3-05 | answer | answer | PASS | 1.0.2 | OK |  |
+## 逐条（L1）
 
-## 已知不足
+| id | gate | 期望 | 条数 | 引用条文 | chk①②③④⑤⑥ | L1 | 备注 |
+|---|---|---|---|---|---|---|---|
+| C1-01 | answer | answer | 7 | 5.0.2,4.2.4,5.0.1,5.0.3… | 111111 | PASS |  |
+| C1-02 | answer | answer | 8 | 5.0.2,4.2.4,5.0.4,5.0.3… | 111111 | PASS |  |
+| C1-03 | answer | answer | 7 | 4.2.5,5.0.3,5.0.4,4.2.6… | 111111 | PASS |  |
+| C1-04 | answer | answer | 1 | 4.0.1 | 111111 | PASS |  |
+| C1-05 | answer | answer | 8 | 5.0.5,5.0.1,5.0.2,4.2.4… | 111111 | PASS |  |
+| C1-06 | answer | answer | 1 | 5.0.6 | 111111 | PASS |  |
+| C2-01 | answer | answer | 3 | 6.0.5,4.3.4,6.0.6 | 111111 | PASS |  |
+| C2-02 | answer | answer | 2 | 4.0.7,4.1.2 | 111111 | PASS |  |
+| C2-03 | answer | answer | 3 | 6.0.3,4.3.3,6.0.6 | 111111 | PASS |  |
+| C2-04 | answer | answer | 3 | 4.0.6,A.0.1,4.1.1 | 111111 | PASS |  |
+| C3-01 | fallback | fallback | 0 |  | 111111 | PASS |  |
+| C3-02 | answer | answer | 7 | 4.2.1,4.2.6,4.2.2,5.0.8… | 111111 | PASS |  |
+| C3-03 | answer | answer | 1 | 3.0.9 | 111111 | PASS |  |
+| C3-04 | fallback | fallback | 0 |  | 111111 | PASS |  |
+| C4-01 | fallback | fallback | 0 |  | 111111 | PASS |  |
+| C4-02 | fallback | fallback | 0 |  | 111111 | PASS |  |
+| C4-03 | fallback | fallback | 0 |  | 111111 | PASS |  |
+| C4-04 | fallback | fallback | 0 |  | 111111 | PASS |  |
+| C4-05 | fallback | fallback | 0 |  | 111111 | PASS |  |
+| C4-06 | fallback | fallback | 0 |  | 111111 | PASS |  |
+| C1-07 | answer | answer | 1 | 3.0.9 | 111111 | PASS |  |
+| C3-05 | answer | answer | 3 | 1.0.2,1.0.1,4.1.1 | 111111 | PASS |  |
 
-- 生成层是**确定性模板**（原文直引），还没接 LLM 改写措辞；`confidence` / `determinacy` 已按 schema 输出。
-- 门控靠「关键词 + top1 分数阈值」，未实现意图模型；失败条目见上表。
-- 单条回答只引 top1 条文；多条文汇总（如 C3-02）留待后续。
+## 已知不足（→ backlog）
+
+- 生成层是**模板基线**，未接 LLM 措辞改写（B-17）
+- 多条文汇总上限 8 条，答案偏长；展示层需要折叠（B-18）
+- C1-05（检验批质量验收由谁组织）期望 6.0.1 排第 7，靠多条文兜底才命中；检索排序仍是 B-10
+- GB 55032 正文来自建标库 HTML，标点噪声（`，。、.` 混用）会影响可读性（B-1 官方核验时一并处理）

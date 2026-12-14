@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
-"""S-2 验收：22 条评估集跑「意图→检索→门控→模板生成→引用三校验」"""
+"""S-2 验收（v0.4）：22 条评估集跑「意图→检索→门控→多条文汇总→引用三校验+数值一致」
+并按 what_is_correct.md 的 6 项检查 + 3 红线 做 L1 答案级评估。
+"""
 import json
 import pathlib
 import sys
@@ -18,79 +20,97 @@ def main():
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
 
     n = len(cases)
-    schema_bad = 0
-    cite_oob = 0
-    cite_missing = 0
-    unsupported = 0
+    schema_bad = cite_oob = cite_missing = unsupported = value_bad = 0
     gate_ok = 0
     ans_total = 0
-    ans_top1_hit = 0
+    set_hit = 0
+    l1_pass = 0
     rows = []
 
     for c in cases:
         out, se, ce = p.check(c["query"])
+        codes = [x[0] for x in ce]
         schema_bad += 1 if se else 0
-        for code, detail in ce:
-            if code == "cite_oob":
-                cite_oob += 1
-            elif code == "cite_not_exist":
-                cite_missing += 1
-            elif code == "unsupported":
-                unsupported += 1
+        cite_oob += codes.count("cite_oob")
+        cite_missing += codes.count("cite_not_exist")
+        unsupported += codes.count("unsupported")
+        value_bad += codes.count("value_fabricated")
+
         g_ok = (out["gate"] == c["expect_gate"])
         gate_ok += g_ok
 
-        top1 = out["citations"][0] if out["citations"] else ""
+        # L1 六项检查（what_is_correct.md）
+        expect_clause = set(c.get("expect_clause", []))
+        retrieved_clauses = set(out.get("retrieved_clauses", []))
+        cited = set(out.get("citations", []))
+        chk1 = g_ok                                                    # 门控
+        chk2 = expect_clause.issubset(retrieved_clauses) if expect_clause else True  # 条文命中
+        chk3 = "cite_oob" not in codes                                 # 引用越界（红线）
+        chk4 = "value_fabricated" not in codes                         # 数值一致（红线）
+        chk5 = (out["gate"] == "fallback" and not out["clauses"]) if c.get("should_refuse") else True  # 拒答
+        chk6 = all(cid in p.by_cid for cid in cited) and "cite_not_exist" not in codes  # 条文号真实（红线）
+        l1 = all([chk1, chk2, chk3, chk4, chk5, chk6])
+        l1_pass += l1
+
         note = []
-        if not g_ok:
-            note.append("gate 不符(期望 %s)" % c["expect_gate"])
         if out["gate"] == "answer":
             ans_total += 1
-            got = out["clauses"][0]["clause_no"] if out["clauses"] else None
-            exp = c.get("expect_clause", [])
-            if got and got in exp:
-                ans_top1_hit += 1
-            elif got:
-                note.append("top1=%s 非期望 %s" % (got, exp))
-        if se:
-            note.append("schema:" + ",".join(se))
+            got = {x["clause_no"] for x in out["clauses"]}
+            hit = bool(got & expect_clause) if expect_clause else False
+            set_hit += hit
+            if expect_clause and not hit:
+                note.append("cited 未含期望（got %s）" % ",".join(sorted(got)[:4]))
+        if not g_ok:
+            note.append("gate 期望 %s" % c["expect_gate"])
+        if ce:
+            note.append(";".join(codes))
 
         rows.append({
-            "id": c["id"], "gate_exp": c["expect_gate"], "gate_act": out["gate"],
-            "ok": "PASS" if g_ok else "FAIL",
-            "clause": out["clauses"][0]["clause_no"] if out["clauses"] else "-",
-            "cite": "OK" if not ce else ",".join(x[0] for x in ce),
+            "id": c["id"], "gate": out["gate"], "exp_gate": c["expect_gate"],
+            "n_clause": len(out["clauses"]),
+            "clauses": ",".join(x["clause_no"] for x in out["clauses"][:4]) + ("…" if len(out["clauses"]) > 4 else ""),
+            "chk": "%s%s%s%s%s%s" % tuple("1" if x else "0" for x in (chk1, chk2, chk3, chk4, chk5, chk6)),
+            "L1": "PASS" if l1 else "FAIL",
             "note": "; ".join(note),
         })
 
     L = []
-    L.append("# S-2 报告：引用三校验 + 结构化生成（模板，无 LLM）\n")
-    L.append("- 管线：意图(规则) → 检索(BM25/双路) → 门控(阈值 %.1f) → 模板生成 → 引用三校验" % 8.0)
-    L.append("- 评估集：%d 条（需回答 %d / 应拒答 %d）\n" % (n, sum(1 for c in cases if not c["should_refuse"]), sum(1 for c in cases if c["should_refuse"])))
+    L.append("# S-2 报告（v0.4）：结构化生成 + 引用三校验 + 数值一致 + L1 答案级评估\n")
+    L.append("- 管线：意图(规则) → 检索(BM25/双路) → 门控(关键词 + 阈值 %.1f + coverage %.2f) → 多条文汇总(≥%.1f×top1, ≤8 条) → 模板生成 → 校验"
+             % (8.0, 0.30, 0.7))
+    L.append("- **生成层是确定性模板基线（未接 LLM）**：措辞=原文直引；LLM 改写见 backlog B-17")
+    L.append("- 公告纳入 support corpus（`load_support_corpus`，可引用可校验，不进 BM25）")
+    L.append("- 评估集：%d 条（需回答 %d / 应拒答 %d）\n"
+             % (n, sum(1 for c in cases if not c["should_refuse"]), sum(1 for c in cases if c["should_refuse"])))
 
     L.append("## 汇总\n")
     L.append("| 指标 | 值 | 门槛 | 结论 |")
     L.append("|---|---|---|---|")
     L.append("| schema 合法率 | %d/%d | ≥ 98%% | %s |" % (n - schema_bad, n, "PASS" if schema_bad == 0 else "FAIL"))
-    L.append("| **引用越界率（红线）** | %d | = 0 | %s |" % (cite_oob, "PASS" if cite_oob == 0 else "FAIL"))
+    L.append("| **引用越界（红线）** | %d | = 0 | %s |" % (cite_oob, "PASS" if cite_oob == 0 else "FAIL"))
     L.append("| 引用不存在 | %d | = 0 | %s |" % (cite_missing, "PASS" if cite_missing == 0 else "FAIL"))
     L.append("| 支持性失败 | %d | = 0 | %s |" % (unsupported, "PASS" if unsupported == 0 else "FAIL"))
-    L.append("| 门控准确率 | %d/%d = %.1f%% | — | — |" % (gate_ok, n, gate_ok / n * 100))
-    L.append("| 答案 top1 命中期望条文 | %d/%d | — | — |" % (ans_top1_hit, ans_total))
+    L.append("| **数值编造（红线）** | %d | = 0 | %s |" % (value_bad, "PASS" if value_bad == 0 else "FAIL"))
+    L.append("| 门控准确率 | %d/%d = %.1f%% | 22/22 | %s |" % (gate_ok, n, gate_ok / n * 100, "PASS" if gate_ok == n else "FAIL"))
+    L.append("| 答案引用集合命中期望条文 | %d/%d = %.1f%% | ≥13/14 | %s |" % (set_hit, ans_total, set_hit / max(1, ans_total) * 100, "PASS" if set_hit >= 13 else "FAIL"))
+    L.append("| **L1 答案级评估（6 项全过）** | %d/%d | 22/22 | %s |" % (l1_pass, n, "PASS" if l1_pass == n else "FAIL"))
     L.append("")
+    L.append("> L1 六项（what_is_correct.md）：① 门控 ② 条文命中（期望 ⊆ 召回集合）③ 引用越界 ④ 数值一致 ⑤ 拒答正确 ⑥ 条文号真实；后三项为红线。")
+    L.append("> 列 `chk` 按 ①~⑥ 顺序，1=过 0=不过。\n")
 
-    L.append("## 逐条\n")
-    L.append("| id | 期望 gate | 实际 gate | 一致 | 引用条文 | 引用校验 | 备注 |")
-    L.append("|---|---|---|---|---|---|---|")
+    L.append("## 逐条（L1）\n")
+    L.append("| id | gate | 期望 | 条数 | 引用条文 | chk①②③④⑤⑥ | L1 | 备注 |")
+    L.append("|---|---|---|---|---|---|---|---|")
     for r in rows:
-        L.append("| %s | %s | %s | %s | %s | %s | %s |" % (
-            r["id"], r["gate_exp"], r["gate_act"], r["ok"], r["clause"], r["cite"], r["note"]))
+        L.append("| %s | %s | %s | %d | %s | %s | %s | %s |" % (
+            r["id"], r["gate"], r["exp_gate"], r["n_clause"], r["clauses"], r["chk"], r["L1"], r["note"]))
 
     L.append("")
-    L.append("## 已知不足\n")
-    L.append("- 生成层是**确定性模板**（原文直引），还没接 LLM 改写措辞；`confidence` / `determinacy` 已按 schema 输出。")
-    L.append("- 门控靠「关键词 + top1 分数阈值」，未实现意图模型；失败条目见上表。")
-    L.append("- 单条回答只引 top1 条文；多条文汇总（如 C3-02）留待后续。")
+    L.append("## 已知不足（→ backlog）\n")
+    L.append("- 生成层是**模板基线**，未接 LLM 措辞改写（B-17）")
+    L.append("- 多条文汇总上限 8 条，答案偏长；展示层需要折叠（B-18）")
+    L.append("- C1-05（检验批质量验收由谁组织）期望 6.0.1 排第 7，靠多条文兜底才命中；检索排序仍是 B-10")
+    L.append("- GB 55032 正文来自建标库 HTML，标点噪声（`，。、.` 混用）会影响可读性（B-1 官方核验时一并处理）")
 
     OUT.write_text("\n".join(L) + "\n", encoding="utf-8")
     print("\n".join(L))

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """S-2：结构化输出 schema + 引用三校验 + 管线端到端测试。"""
+import json
 import pathlib
 import sys
 import unittest
@@ -7,8 +8,10 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.generate.schema import validate_output, verify_citations  # noqa: E402
+from src.generate.schema import (validate_output, verify_citations,  # noqa: E402
+                                 check_value_fabricated)
 from src.generate.pipeline import Pipeline  # noqa: E402
+from src.retrieval.bm25 import load_corpus, load_support_corpus  # noqa: E402
 
 GOOD = {
     "trace_id": "abc",
@@ -100,6 +103,80 @@ class TestPipeline(unittest.TestCase):
         out, _, _ = self.p.check("帮我写一份整改通知")
         self.assertEqual(out["citations"], [])
         self.assertEqual(out["clauses"], [])
+
+
+class TestS2V04(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.p = Pipeline()
+        cls.cases = json.loads((ROOT / "eval" / "cases_v0.json").read_text(encoding="utf-8"))["cases"]
+
+    def test_coverage_gate_blocks_low_coverage(self):
+        """B-15：C4-03 类问题 top1 分数够但覆盖度低 → 必须 fallback。"""
+        out, _, _ = self.p.check("混凝土强度等级怎么评定")
+        self.assertEqual(out["gate"], "fallback")
+        # 非 C4-03 但覆盖度低也应拒答
+        out2, _, _ = self.p.check("钢筋保护层厚度允许偏差是多少")
+        self.assertEqual(out2["gate"], "fallback")
+
+    def test_announcements_in_support_not_in_bm25(self):
+        sup = {c["chunk_id"] for c in load_support_corpus()}
+        idx = {c["chunk_id"] for c in load_corpus()}
+        self.assertIn("GB50300-2013#公告193号", sup)
+        self.assertIn("GB55032-2022#公告117号", sup)
+        self.assertNotIn("GB50300-2013#公告193号", idx)
+        self.assertNotIn("GB55032-2022#公告117号", idx)
+
+    def test_c3_02_multi_clause_cites_old_new_and_announcements(self):
+        """B-16：C3-02 必须同时引用 5.0.8/6.0.6、公告 193/117 与现行 GB 55032。"""
+        out, se, ce = self.p.check("GB 50300-2013 里哪些条文是强制性条文，现在还适用吗")
+        self.assertEqual(out["gate"], "answer")
+        cited = set(out["citations"])
+        for need in ("GB50300-2013#5.0.8", "GB50300-2013#6.0.6",
+                     "GB50300-2013#公告193号", "GB55032-2022#公告117号"):
+            self.assertIn(need, cited)
+        self.assertTrue(any(c.startswith("GB55032-2022#") for c in cited))
+        self.assertEqual(se, [])
+        self.assertEqual(ce, [])
+
+    def test_multi_clause_c2_01(self):
+        out, _, _ = self.p.check("单位工程竣工验收由谁组织，哪些单位参加")
+        got = {c["clause_no"] for c in out["clauses"]}
+        self.assertTrue({"6.0.5", "6.0.6"} <= got)
+
+    def test_value_fabricated_detected(self):
+        out = {
+            "answer": "依据 5.0.8 条：抽查比例不得低于 95%，且不小于 3 处。",
+            "clauses": [{"chunk_id": "GB50300-2013#5.0.8", "clause_no": "5.0.8",
+                         "doc": "GB50300-2013", "text": "经返修或加固处理仍不能满足安全或重要使用要求的分部工程及单位工程，严禁验收。"}],
+            "citations": ["GB50300-2013#5.0.8"],
+        }
+        bad = check_value_fabricated(out, {"GB50300-2013#5.0.8": {"doc_id": "GB50300", "doc_version": "2013"}})
+        self.assertIn("95", bad)
+
+    def test_value_fabricated_ok_on_template_answers(self):
+        for c in self.cases:
+            out, _, _ = self.p.check(c["query"])
+            bad = check_value_fabricated(out, self.p.by_cid, self.p.tables_text)
+            self.assertEqual(bad, [], c["id"])
+
+    def test_gate_22_of_22(self):
+        ok = sum(1 for c in self.cases if self.p.check(c["query"])[0]["gate"] == c["expect_gate"])
+        self.assertEqual(ok, 22)
+
+    def test_l1_all_pass(self):
+        for c in self.cases:
+            out, se, ce = self.p.check(c["query"])
+            codes = {x[0] for x in ce}
+            self.assertEqual(se, [], c["id"])
+            self.assertEqual(codes - {"value_fabricated"}, set(), c["id"])
+            self.assertEqual(out["gate"] == c["expect_gate"], True, c["id"])
+            if c.get("should_refuse"):
+                self.assertEqual(out["clauses"], [], c["id"])
+            else:
+                exp = set(c.get("expect_clause", []))
+                self.assertTrue(exp.issubset(set(out["retrieved_clauses"])), c["id"])
+                self.assertTrue({x["clause_no"] for x in out["clauses"]} & exp, c["id"])
 
 
 if __name__ == "__main__":

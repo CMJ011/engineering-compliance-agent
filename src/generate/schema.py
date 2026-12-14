@@ -5,6 +5,7 @@
 LLM 只会在下一步替换 `compose_answer` 的措辞部分。
 """
 import hashlib
+import re
 
 REQUIRED = ("trace_id", "intent", "gate", "answer", "clauses", "citations",
             "determinacy", "confidence")
@@ -65,4 +66,45 @@ def trace_id(query, gate):
     return hashlib.md5((query + "|" + gate).encode("utf-8")).hexdigest()[:10]
 
 
-__all__ = ["validate_output", "verify_citations", "trace_id", "REQUIRED", "GATES"]
+NUM_RE = re.compile(r"\d+(?:\.\d+)?")
+
+
+def _nums(s):
+    return set(NUM_RE.findall(s or ""))
+
+
+def check_value_fabricated(out, corpus_by_cid, tables_text=""):
+    """数值一致（红线）：答案里的每个数字必须来自引用条文 / 已核对表格 / 元数据标识。
+
+    - 声称的数字若不在引用条文原文（也不是条文号/标准号/版本号）→ 视为编造
+    - tables_text：已核对表格的数值串（table_status=rebuilt_verified）
+    返回 [编造的数字, ...]
+    """
+    allowed = set()
+    for c in out.get("clauses", []):
+        src = corpus_by_cid.get(c.get("chunk_id", ""), {})
+        allowed |= _nums(c.get("clause_no"))
+        allowed |= _nums(c.get("doc"))
+        allowed |= _nums(c.get("text"))
+        allowed |= _nums(src.get("doc_id", ""))
+        allowed |= _nums(src.get("doc_version", ""))
+        allowed |= _nums(c.get("doc_title", ""))
+    allowed |= _nums(tables_text)
+
+    ans = out.get("answer", "")
+    # 去掉标准号 / 版本号 / 条号这类标识后再查数字
+    for c in out.get("clauses", []):
+        ans = ans.replace(c.get("clause_no", ""), " ")
+        ans = ans.replace(c.get("doc", ""), " ")
+    ans = re.sub(r"GB\s*/?\s*T?\s*\d+(?:\s*-\s*\d+)?", " ", ans)
+    ans = re.sub(r"第\s*[\d.]+\s*条", " ", ans)
+
+    bad = []
+    for m in NUM_RE.finditer(ans):
+        if m.group(0) not in allowed:
+            bad.append(m.group(0))
+    return bad
+
+
+__all__ = ["validate_output", "verify_citations", "check_value_fabricated",
+           "trace_id", "REQUIRED", "GATES"]

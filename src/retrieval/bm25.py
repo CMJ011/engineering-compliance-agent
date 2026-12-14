@@ -36,6 +36,20 @@ def tokenize(text):
     return out
 
 
+def load_support_corpus():
+    """全部 chunk（含 front_matter 公告），用于「支持性引用」与校验，不进 BM25 索引。"""
+    docs = []
+    for f in CLAUSE_FILES:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            c = json.loads(line)
+            if c.get("is_explanation"):
+                continue
+            docs.append(c)
+    return docs
+
+
 def load_corpus():
     docs = []
     for f in CLAUSE_FILES:

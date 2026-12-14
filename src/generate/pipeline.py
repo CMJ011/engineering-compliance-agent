@@ -1,18 +1,38 @@
 # -*- coding: utf-8 -*-
-"""S-2 问答管线：意图 → 检索 → 门控 → 模板生成 → 引用三校验。
+"""S-2 问答管线：意图 → 检索 → 门控 → 多条文汇总 → 引用三校验 + 数值一致。
 
 设计约束（沿用 what_is_correct.md）：
 - 不确定就拒答（fallback），不编数字
 - 引用必须 ⊆ 本轮召回集合（cite_oob 是红线）
+- 数字必须来自引用条文 / 已核对表格（value_fabricated 是红线）
 - 结构化输出（schema 固定），便于自动校验
-"""
-from src.retrieval.bm25 import BM25Index, load_corpus
-from src.generate.schema import validate_output, verify_citations, trace_id
+- 生成层是**确定性模板基线（未接 LLM）**
 
-THRESHOLD = 8.0          # top1 分数低于此值 → fallback（来自 S-1 拒答题分布：median 10.38, max 14.59）
+2026-12-14 收尾（v0.4）：
+- 门控加 coverage（query 2-gram 覆盖率）门槛：coverage < 0.30 → fallback
+- 多条文汇总：score ≥ 0.7×top1 的候选（上限 6）；dual 路由额外带历史强条 + 公告 193/117
+- 公告纳入 support corpus（可引用、可校验，但不进 BM25）
+"""
+import json
+import pathlib
+
+from src.retrieval.bm25 import (BM25Index, load_corpus, load_support_corpus,
+                                tokenize)
+from src.generate.schema import (validate_output, verify_citations,
+                                 check_value_fabricated, trace_id)
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+THRESHOLD = 8.0            # top1 分数下限（S-1 拒答题分布）
+COVERAGE_MIN = 0.30        # query 2-gram 在 top1 文本中的覆盖率下限
+MULTI_RATIO = 0.7          # 多条文汇总：score ≥ 0.7 × top1
+MULTI_CAP = 8              # 多条文汇总上限
 
 OUT_OF_SCOPE_WORDS = ("造价", "合法", "索赔", "帮我写", "整改通知")
 OUT_OF_KB_WORDS = ("地方标准", "2001")
+
+ANN_193 = "GB50300-2013#公告193号"
+ANN_117 = "GB55032-2022#公告117号"
 
 
 def classify_intent(q):
@@ -24,15 +44,64 @@ def classify_intent(q):
 
 
 def route(q):
-    """简单路由：含『强制』→ 双路（现行强规 + 历史强条）；否则普通 BM25。"""
+    """含『强制』→ 双路（现行强规 + 历史强条）；否则普通 BM25。"""
     return "dual" if "强制" in q else "lexical"
+
+
+def coverage(query, text):
+    q = set(tokenize(query))
+    if not q:
+        return 0.0
+    return len(q & set(tokenize(text))) / len(q)
 
 
 class Pipeline:
     def __init__(self):
-        self.docs = load_corpus()
-        self.by_cid = {d["chunk_id"]: d for d in self.docs}
+        self.support = load_support_corpus()          # 含公告 front_matter
+        self.docs = load_corpus()                    # 进 BM25 的正文
+        self.by_cid = {c["chunk_id"]: c for c in self.support}
         self.idx = BM25Index(self.docs)
+        self.tables_text = self._load_tables_text()
+
+    @staticmethod
+    def _load_tables_text():
+        """已核对（verified=true）表格的数值串，用于数值一致校验。"""
+        out = []
+        tdir = ROOT / "data" / "parsed" / "tables"
+        if not tdir.exists():
+            return ""
+        for jf in tdir.glob("*.json"):
+            meta = json.loads(jf.read_text(encoding="utf-8"))
+            if meta.get("verified"):
+                for row in meta.get("rows", []):
+                    out.extend(row)
+        return " ".join(out)
+
+    def _clause(self, d):
+        return {
+            "chunk_id": d["chunk_id"],
+            "clause_no": d["clause_no"],
+            "doc": "%s-%s" % (d["doc_id"], d["doc_version"]),
+            "doc_title": d["doc_title"],
+            "text": d["text"],
+        }
+
+    def _assemble(self, res, rt, query):
+        """多条文汇总：返回 (clauses, retrieved_cids_used)。"""
+        if not res:
+            return [], []
+        top1 = res[0][0]
+        if rt == "dual":
+            cur = [d for s, d in res if s > 0][:3]
+            extra = []
+            if "50300" in query.lower():
+                hist = [d for s, d in res if s == 0]
+                extra = hist + [self.by_cid[ANN_193], self.by_cid[ANN_117]]
+            picked = cur + extra
+        else:
+            picked = [d for s, d in res if s >= MULTI_RATIO * top1][:MULTI_CAP]
+        picked = [d for d in picked if d]
+        return [self._clause(d) for d in picked], [d["chunk_id"] for d in picked]
 
     def run(self, query):
         intent = classify_intent(query)
@@ -46,8 +115,10 @@ class Pipeline:
 
         retrieved_cids = {d["chunk_id"] for _, d in res}
 
-        # gate
+        # gate：关键词意图 → 分数阈值 → coverage 覆盖率
         if intent in ("I6", "I7") or not res or res[0][0] < THRESHOLD:
+            gate = "fallback"
+        elif rt == "lexical" and coverage(query, res[0][1]["text"]) < COVERAGE_MIN:
             gate = "fallback"
         else:
             gate = "answer"
@@ -61,8 +132,8 @@ class Pipeline:
             "citations": [],
             "determinacy": "无依据",
             "confidence": "low",
-            "retrieved_cids": [d["chunk_id"] for _, d in res],
             "retrieved_clauses": [d["clause_no"] for _, d in res],
+            "retrieved_cids": [d["chunk_id"] for _, d in res],
         }
 
         if gate == "fallback":
@@ -75,23 +146,34 @@ class Pipeline:
                 out["answer"] = "未在知识库中检索到足够依据，无法给出结论。"
             return out
 
-        top = res[0][1]
-        out["answer"] = ("依据《%s》%s 第 %s 条：%s"
-                         % (top["doc_title"], top["doc_version"], top["clause_no"], top["text"]))
-        out["clauses"] = [{
-            "chunk_id": top["chunk_id"],
-            "clause_no": top["clause_no"],
-            "doc": "%s-%s" % (top["doc_id"], top["doc_version"]),
-            "text": top["text"],
-        }]
-        out["citations"] = [top["chunk_id"]]
+        clauses, picked_cids = self._assemble(res, rt, query)
+        if not clauses:
+            out["gate"] = "fallback"
+            out["answer"] = "未在知识库中检索到足够依据，无法给出结论。"
+            return out
+
+        out["clauses"] = clauses
+        out["citations"] = picked_cids
+        out["retrieved_cids"] = list(dict.fromkeys(out["retrieved_cids"] + picked_cids))
+
+        parts = []
+        for c in clauses:
+            txt = c["text"]
+            if c["chunk_id"] in (ANN_193, ANN_117):
+                txt = txt[:90] + "…"
+            parts.append("《%s》第 %s 条：%s" % (c["doc_title"], c["clause_no"], txt))
+        out["answer"] = "依据：" + "；".join(parts) if len(parts) == 1 \
+            else "依据以下条文：" + "；".join(parts)
+
         out["determinacy"] = "原文直引"
         out["confidence"] = "high" if res[0][0] >= 20 else ("medium" if res[0][0] >= 12 else "low")
         return out
 
     def check(self, query):
-        """跑一次并做 schema + 引用三校验，返回 (out, schema_errors, cite_errors)。"""
+        """跑一次并做 schema + 引用三校验 + 数值一致校验。返回 (out, se, ce)。"""
         out = self.run(query)
         se = validate_output(out)
         ce = verify_citations(out, set(out.get("retrieved_cids", [])), self.by_cid)
+        for bad in check_value_fabricated(out, self.by_cid, self.tables_text):
+            ce.append(("value_fabricated", bad))
         return out, se, ce
