@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""S-2 验收（v0.5）：22 条评估集跑「意图→检索→门控→多条文汇总→引用三校验+数值一致」
+"""S-2 验收（v0.6）：22 条评估集跑「意图→检索→门控→多条文汇总→引用三校验+数值一致」
 并按 what_is_correct.md 的 6 项检查 + 3 红线 做 L1 形式评估，
 另加「语义要点检查（required_facts）」。
 """
@@ -90,10 +90,10 @@ def main():
         sem_rows.append((c["id"], c["required_facts"], "PASS" if ok else "FAIL", missing))
 
     L = []
-    L.append("# S-2 报告（v0.5）：结构化生成 + 引用三校验 + 数值一致 + L1 形式评估 + 语义要点检查\n")
+    L.append("# S-2 报告（v0.6）：结构化生成 + 引用三校验 + 数值一致 + L1 形式评估 + 语义要点检查\n")
     L.append("- 管线：意图(规则) → 检索(BM25/双路) → 门控(关键词 + 阈值 8.0 + coverage 0.30) "
              "→ 多条文汇总(≥0.7×top1, ≤8 条) → 模板生成 → 校验")
-    L.append("- **生成层是确定性模板基线（未接 LLM）**：措辞=原文直引；LLM 改写见 backlog B-17")
+    L.append("- **生成层默认确定性模板基线**：措辞=原文直引；LLM 语言层改写已实现（`LLMClient`，默认关闭，需配置 `LLM_*` 环境变量；失败回退模板）")
     L.append("- 公告纳入 support corpus（可引用可校验，不进 BM25）；"
              "表格数值答案来自已核对 tables/3.0.9.json（verified=true）")
     L.append("- 评估集：%d 条（需回答 %d / 应拒答 %d）\n"
@@ -147,9 +147,9 @@ def main():
     L.append("语义要点通过：**%d/%d**\n" % (sem_pass, len(sem_cases)))
 
     L.append("## 已知不足（→ backlog）\n")
-    L.append("- **L1 形式 22/22 ≠ 语义正确率**：语义只对 2 条带 required_facts 的 case 做了要点检查")
+    L.append("- **L1 形式 22/22 ≠ 语义正确率**：语义要点由 required_facts 覆盖（14 条应答题）")
     L.append("- C1-01/02/03/05 top1 仍不对（B-10），答案列 7~8 条偏长（B-18）")
-    L.append("- 生成层是**模板基线**，未接 LLM 措辞改写（B-17）")
+    L.append("- 生成层默认**模板基线**；LLM 改写需配置 `LLM_BASE_URL/LLM_API_KEY/LLM_MODEL` 后启用（B-17）")
     L.append("- 多条文汇总上限 8 条，答案偏长；展示层需要折叠（B-18）")
     L.append("- GB 55032 正文来自建标库 HTML，标点噪声（`，。、.` 混用）会影响可读性（B-1）")
 
