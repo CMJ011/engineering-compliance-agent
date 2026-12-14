@@ -234,11 +234,11 @@ class Pipeline:
         picked = [d for d in picked if d]
         return [self._clause(d) for d in picked], [d["chunk_id"] for d in picked]
 
-    def run(self, query):
+    def run(self, query, allow_requirement_route=True):
         intent = classify_intent(query)
         rt = route(query)
         dom = domain(query)
-        if intent == "I1":
+        if intent == "I1" and allow_requirement_route:
             from src.v2.requirement_check import is_requirement_check_query
             if is_requirement_check_query(query):
                 # V2 P2.7：统一入口——「某要求能否执行 / 可以吗」路由到 requirement_check 规则
@@ -436,7 +436,7 @@ class Pipeline:
         from src.v2.decisions import resolve_decision
         return resolve_decision(self.tenant_id, decision_id, option_id, chosen_by, reason=reason)
 
-    def _run_requirement_check(self, query, intent):
+    def _run_requirement_check(self, query, intent, requirement=None, extractor_override=None):
         """V2 P2.7：requirement_check 接入主 Pipeline（平台-only 路径不变）。
 
         - 最低标准只看平台强制规范；相关/合同提醒可看租户私有库（严格按 tenant_id 隔离）
@@ -461,7 +461,11 @@ class Pipeline:
                 extraction["fallback"] = preason
             else:
                 extractor = make_llm_extractor(llm)
-        r = check_requirement(query, corpus=load_support_corpus(PLATFORM),
+        if extractor is None and extractor_override is not None:
+            # Agent Planner 抽取字段只作「自由文本规则解析失败」时的 fallback（规则优先）
+            extractor = extractor_override
+        r = check_requirement(requirement if requirement is not None else query,
+                              corpus=load_support_corpus(PLATFORM),
                               tenant_corpus=tenant_corpus, tenant_id=self.tenant_id,
                               extractor=extractor)
         parsed = r.get("parsed", {})
@@ -645,9 +649,9 @@ class Pipeline:
             out["answer"] = "未在知识库中检索到足够依据，无法给出结论。"
         return out
 
-    def check(self, query):
+    def check(self, query, allow_requirement_route=True):
         """跑一次并做 schema + 引用三校验 + 数值一致校验。返回 (out, se, ce)。"""
-        out = self.run(query)
+        out = self.run(query, allow_requirement_route=allow_requirement_route)
         se = validate_output(out)
         ce = verify_citations(out, set(out.get("retrieved_cids", [])), self.by_cid)
         for bad in check_value_fabricated(out, self.by_cid, self.tables_text, query):

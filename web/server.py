@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """基线 · 工程资料合规问答 — 零依赖本地 Web UI 服务。
 
-只做本机演示/验收界面：
-  - 复用 src.generate.pipeline.Pipeline 与 V2 规则，不复制规则；
-  - 不开放外部 LLM（use_llm=False），私有内容默认不外发；
+只做本机演示/验收界面（前端冻结，仅作为测试查看器；本次只改后端接线）：
+  - 经 src.agent.Agent（LLM 主链路单 Agent）调用确定性工具（规则直接复用 Pipeline / V2，不复制规则）；
+  - AGENT_ENABLED（默认 true）控制是否启用 LLM 主链路；无 key/模型不可用/隐私阻止自动回退确定性结果；
+  - 隐私：私有租户 + 外部 LLM 默认阻止（ALLOW_EXTERNAL_LLM_FOR_PRIVATE=false），本地模型放行；
   - 仅绑定 127.0.0.1，无账号/登录/上传功能；
-  - 静态页面在 web/static/。
+  - 静态页面在 web/static/（不改 HTML/CSS/JS）。
 
 启动：
     python web/server.py --port 8765
@@ -26,10 +27,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.generate.llm_client import load_env, use_llm_env  # noqa: E402
-from src.generate.pipeline import Pipeline  # noqa: E402
+from src.agent import Agent, agent_enabled  # noqa: E402
 from src.generate.privacy import allow_external_llm_for_private  # noqa: E402
-from src.generate.schema import (check_value_fabricated, validate_output,  # noqa: E402
-                                 verify_citations)
 from src.retrieval.bm25 import load_corpus, load_support_corpus  # noqa: E402
 from src.tenancy.registry import (PLATFORM, decisions_dir, list_tenants,  # noqa: E402
                                   validate_tenant_id)
@@ -147,6 +146,7 @@ def _bootstrap():
             "privacy": {
                 "private_external_allowed": allow_external_llm_for_private(),
                 "use_llm": use_llm_env(),
+                "agent_enabled": agent_enabled(),
             },
             "boundary": "平台 576 条中仅 5 条已做结构化标注；未标注事项不会硬判。",
         },
@@ -181,8 +181,9 @@ def _api_ask(payload):
     query = _query_text(payload.get("query"), "query")
     # search_libraries 有索引缓存；先清掉，避免 manifest / 文件更新后看到旧缓存
     clear_cache()
-    pipeline = Pipeline(tenant_id=tid, use_llm=False)
-    out, schema_errors, check_errors = pipeline.check(query)
+    # V3：后端接入 LLM 主链路单 Agent（AGENT_ENABLED 控制；隐私/无 key 自动回退确定性）
+    agent = Agent(tenant_id=tid)
+    out, schema_errors, check_errors = agent.check(query)
     return {
         "ok": True,
         "result": out,
@@ -194,16 +195,10 @@ def _api_ask(payload):
 def _api_requirement(payload):
     tid = _validate_tenant(str(payload.get("tenant_id") or PLATFORM))
     text = _query_text(payload.get("text"), "text")
-    pipeline = Pipeline(tenant_id=tid, use_llm=False)
-    # 专门入口允许输入没有“能否执行”问句的纯要求；强制走 requirement_check
-    out = pipeline._run_requirement_check(text, "I1")
-    schema_errors = validate_output(out)
-    check_errors = verify_citations(
-        out, set(out.get("retrieved_cids", [])), pipeline.by_cid)
-    for bad in check_value_fabricated(
-            {"answer": out.get("answer", ""), "clauses": out.get("clauses", [])},
-            pipeline.by_cid, "", text):
-        check_errors.append(("value_fabricated", bad))
+    clear_cache()
+    # 专门入口允许输入没有“能否执行”问句的纯要求；强制走 requirement_check 工具
+    agent = Agent(tenant_id=tid)
+    out, schema_errors, check_errors = agent.check_requirement(text)
     return {
         "ok": True,
         "result": out,
@@ -222,8 +217,9 @@ def _api_choice(payload):
         raise ValueError("decision_id 和 option_id 不能为空")
     if not chosen_by:
         raise ValueError("请填写选择人")
-    pipeline = Pipeline(tenant_id=tid, use_llm=False)
-    out = pipeline.apply_choice(decision_id, option_id, chosen_by, reason=reason)
+    # 客户选择结论是确定性规则（不调用外部 LLM；经 Agent 入口保留标准字段）
+    agent = Agent(tenant_id=tid)
+    out = agent.apply_choice(decision_id, option_id, chosen_by, reason=reason)
     return {"ok": True, "result": out}
 
 
