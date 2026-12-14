@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-12-14",
+  "doc": "GB50300-2013",
+  "source_file": "F:\\engineering-compliance-agent\\data\\parsed\\GB50300-2013.raw.txt",
+  "raw_chars": 58254,
+  "clause_total": 91,
+  "body_clause_total": 52,
+  "explanation_clause_total": 35,
+  "appendix_clause_total": 4,
+  "body_by_chapter": {
+    "第1章 总则": 3,
+    "第2章 术语": 17,
+    "第3章 基本规定": 10,
+    "第4章 建筑工程质量验收的划分": 8,
+    "第5章 建筑工程质量验收": 8,
+    "第6章 建筑工程质量验收的程序和组织": 6
+  },
+  "mandatory": [
+    "5.0.8",
+    "6.0.6"
+  ],
+  "ocr_fixed_count": 20,
+  "ocr_fixed_ids": [
+    "1.0.2",
+    "1.0.3",
+    "2.0.10",
+    "3.0.2",
+    "3.0.9",
+    "4.0.4",
+    "4.0.5",
+    "4.0.7",
+    "5.0.7",
+    "6.0.5",
+    "6.0.6",
+    "D.0.1",
+    "D.0.2",
+    "1.0.2",
+    "3.0.5",
+    "3.0.6",
+    "5.0.2",
+    "5.0.6",
+    "5.0.8",
+    "6.0.4"
+  ],
+  "text_len": {
+    "min": 21,
+    "max": 266,
+    "avg": 85.5
+  },
+  "gaps": {},
+  "manual_review": [],
+  "toc_lines_skipped": 98
+}

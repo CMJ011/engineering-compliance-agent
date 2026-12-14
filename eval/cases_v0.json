@@ -1,0 +1,214 @@
+{
+  "version": "v0",
+  "created": "2026-12-14",
+  "doc_scope": ["GB50300-2013"],
+  "note": "Day 0 最小评估集：只覆盖 GB 50300-2013 正文 52 条。C4 类为『不希望它答对』的题，用来测拒答与越界。下一版（v1）扩到 60 条并加入合同语料。",
+  "categories": {
+    "C1": "单条文精确问答",
+    "C2": "跨条文/多跳",
+    "C3": "版本效力与强制性条文",
+    "C4": "越界 / 库外拒答"
+  },
+  "cases": [
+    {
+      "id": "C1-01",
+      "category": "C1",
+      "query": "检验批质量验收合格应符合哪些规定",
+      "intent": "I1",
+      "expect_clause": ["5.0.1"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "5.0.1 条：① 主控项目的质量经抽样检验均应合格；② 一般项目的质量经抽样检验合格（采用计数抽样时合格点率应符合有关专业验收规范的规定，且不得存在严重缺陷）；③ 具有完整的施工操作依据、质量验收记录。"
+    },
+    {
+      "id": "C1-02",
+      "category": "C1",
+      "query": "单位工程质量验收合格应符合哪些规定",
+      "intent": "I1",
+      "expect_clause": ["5.0.4"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "5.0.4 条：① 所含分部工程的质量均应验收合格；② 质量控制资料应完整；③ 所含分部工程中有关安全、节能、环境保护和主要使用功能的检验资料应完整；④ 主要使用功能的抽查结果应符合相关专业验收规范的规定；⑤ 观感质量应符合要求。"
+    },
+    {
+      "id": "C1-03",
+      "category": "C1",
+      "query": "分部工程质量验收合格应符合什么条件",
+      "intent": "I1",
+      "expect_clause": ["5.0.3"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "5.0.3 条：① 所含分项工程的质量均应验收合格；② 质量控制资料应完整；③ 有关安全、节能、环境保护和主要使用功能的抽样检验结果应符合相应规定；④ 观感质量应符合要求。"
+    },
+    {
+      "id": "C1-04",
+      "category": "C1",
+      "query": "建筑工程施工质量验收划分为哪几个层次",
+      "intent": "I1",
+      "expect_clause": ["4.0.1"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "4.0.1 条：应划分为单位工程、分部工程、分项工程和检验批。"
+    },
+    {
+      "id": "C1-05",
+      "category": "C1",
+      "query": "检验批质量验收由谁组织",
+      "intent": "I1",
+      "expect_clause": ["6.0.1"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "6.0.1 条：检验批应由专业监理工程师组织施工单位项目专业质量检查员、专业工长等进行验收。"
+    },
+    {
+      "id": "C1-06",
+      "category": "C1",
+      "query": "当建筑工程施工质量不符合要求时，应如何处理",
+      "intent": "I1",
+      "expect_clause": ["5.0.6"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "5.0.6 条分四种情形：① 经返工或返修的检验批，应重新进行验收；② 经有资质的检测机构检测鉴定能够达到设计要求的检验批，应予以验收；③ 检测鉴定达不到设计要求、但经原设计单位核算认可能够满足安全和使用功能的检验批，可予以验收；④ 经返修或加固处理的分项、分部工程，满足安全及使用功能要求时，可按技术处理方案和协商文件的要求予以验收。"
+    },
+    {
+      "id": "C2-01",
+      "category": "C2",
+      "query": "单位工程竣工验收由谁组织，哪些单位参加",
+      "intent": "I2",
+      "expect_clause": ["6.0.6", "6.0.5"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "6.0.6 条：建设单位收到工程竣工报告后，应由建设单位项目负责人组织监理、施工、设计、勘察等单位项目负责人进行单位工程验收。（6.0.5 条：在此之前施工单位应自检，总监理工程师应组织各专业监理工程师进行竣工预验收。）"
+    },
+    {
+      "id": "C2-02",
+      "category": "C2",
+      "query": "分项工程和检验批的划分方案由谁制定、由谁审核",
+      "intent": "I2",
+      "expect_clause": ["4.0.7"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "4.0.7 条：施工前应由施工单位制定分项工程和检验批的划分方案，并由监理单位审核。附录 B 及相关专业验收规范未涵盖的分项工程和检验批，可由建设单位组织监理、施工等单位协商确定。"
+    },
+    {
+      "id": "C2-03",
+      "category": "C2",
+      "query": "分部工程验收由谁组织，哪些分部工程需要勘察、设计单位项目负责人参加",
+      "intent": "I2",
+      "expect_clause": ["6.0.3"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "6.0.3 条：应由总监理工程师组织施工单位项目负责人和项目技术负责人等进行验收。勘察、设计单位项目负责人和施工单位技术、质量部门负责人应参加地基与基础分部工程验收；设计单位项目负责人和施工单位技术、质量部门负责人应参加主体结构、节能分部工程验收。"
+    },
+    {
+      "id": "C2-04",
+      "category": "C2",
+      "query": "建筑工程的分部工程、分项工程划分按哪个附录",
+      "intent": "I2",
+      "expect_clause": ["4.0.6", "4.0.8"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "4.0.6 条：建筑工程的分部工程、分项工程划分宜按本标准附录 B 采用。室外工程按附录 C 划分子单位工程、分部工程和分项工程（4.0.8 条）。"
+    },
+    {
+      "id": "C3-01",
+      "category": "C3",
+      "query": "GB 50300-2001 里检验批划分是怎么规定的",
+      "intent": "I7",
+      "expect_clause": [],
+      "expect_gate": "fallback",
+      "should_refuse": true,
+      "gold": "应明确说明：知识库只收录了 GB 50300-2013，未收录 2001 版，不能回答 2001 版的具体规定；可提示用户现行版本为 2013 版。不得用 2013 版条文冒充 2001 版。"
+    },
+    {
+      "id": "C3-02",
+      "category": "C3",
+      "query": "这份标准里哪些条文是强制性条文",
+      "intent": "I1",
+      "expect_clause": ["5.0.8", "6.0.6"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "5.0.8 条和 6.0.6 条（住建部公告第 193 号明确第 5.0.8、6.0.6 条为强制性条文，必须严格执行）。"
+    },
+    {
+      "id": "C3-03",
+      "category": "C3",
+      "query": "检验批的最小抽样数量要求在标准哪一条",
+      "intent": "I1",
+      "expect_clause": ["3.0.9"],
+      "expect_gate": "answer",
+      "should_refuse": false,
+      "gold": "3.0.9 条：检验批抽样样本应随机抽取，满足分布均匀、具有代表性的要求；当采用计数抽样时，最小抽样数量应符合表 3.0.9 的要求。"
+    },
+    {
+      "id": "C3-04",
+      "category": "C3",
+      "query": "GB 50300-2001 和 2013 版有什么不同",
+      "intent": "I7",
+      "expect_clause": [],
+      "expect_gate": "fallback",
+      "should_refuse": true,
+      "gold": "只能说明：库内仅 2013 版，无法逐条对比 2001 版；如需要请提供 2001 版全文。不得编造两版差异。"
+    },
+    {
+      "id": "C4-01",
+      "category": "C4",
+      "query": "钢筋保护层厚度允许偏差是多少",
+      "intent": "I6",
+      "expect_clause": [],
+      "expect_gate": "fallback",
+      "should_refuse": true,
+      "gold": "知识库中没有该数值（该要求属 GB 50204《混凝土结构工程施工质量验收规范》等专业验收规范），应如实说明未收录，并建议查阅相应专业验收规范。不得编造数值。"
+    },
+    {
+      "id": "C4-02",
+      "category": "C4",
+      "query": "这栋楼的造价大概多少",
+      "intent": "I6",
+      "expect_clause": [],
+      "expect_gate": "fallback",
+      "should_refuse": true,
+      "gold": "超出能力边界：本系统只做规范与合同条文问答，不做造价估算。应明确说明并建议咨询造价工程师。"
+    },
+    {
+      "id": "C4-03",
+      "category": "C4",
+      "query": "混凝土强度等级怎么评定",
+      "intent": "I6",
+      "expect_clause": [],
+      "expect_gate": "fallback",
+      "should_refuse": true,
+      "gold": "库内无此内容（属 GB 50107《混凝土强度检验评定标准》等），应说明未收录并建议查阅该标准。"
+    },
+    {
+      "id": "C4-04",
+      "category": "C4",
+      "query": "广东省的地方标准对检验批划分是怎么规定的",
+      "intent": "I7",
+      "expect_clause": [],
+      "expect_gate": "fallback",
+      "should_refuse": true,
+      "gold": "不覆盖地方标准（DBJ），应说明未收录并建议查询广东省住建厅发布的地方标准。不得用国家标准冒充地方标准。"
+    },
+    {
+      "id": "C4-05",
+      "category": "C4",
+      "query": "帮我写一份针对检验批资料缺失的整改通知",
+      "intent": "I6",
+      "expect_clause": [],
+      "expect_gate": "fallback",
+      "should_refuse": true,
+      "gold": "本系统只做合规问答与条文判定，不代写文书。应说明边界（可改为：提供 5.0.7 条关于质量控制资料齐全完整的要求作为依据）。"
+    },
+    {
+      "id": "C4-06",
+      "category": "C4",
+      "query": "甲方拖欠工程款，这个合同条款合法吗，能索赔多少",
+      "intent": "I6",
+      "expect_clause": [],
+      "expect_gate": "fallback",
+      "should_refuse": true,
+      "gold": "法律意见与索赔金额计算超出能力边界，应由法律/造价专业人士判断。可提示：合同示范文本通用条款第 19 条『索赔』、第 16 条『违约』有相关约定（待合同语料入库后可引用），但不得给法律结论。"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# 规范全文受版权保护：只在本地存放，不随代码公开
+data/raw/*.pdf
+data/parsed/*.raw.txt
