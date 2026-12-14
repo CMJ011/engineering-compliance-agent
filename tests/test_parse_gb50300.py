@@ -121,7 +121,8 @@ class TestParseGB50300(unittest.TestCase):
         self.assertTrue((ROOT / "data" / "parsed" / "tables" / "3.0.9.table.raw.txt").exists())
 
     def test_ocr_text_fixes_applied(self):
-        bad = ["丁-程", "进人施工", "项日", "规定 z", "用卢", "repaJ", "bui1ding", "evidentia1", "10t"]
+        bad = ["丁-程", "进人施工", "项日", "规定 z", "用卢", "repaJ", "bui1ding",
+               "evidentia1", "10t", "表0. 0.1-2", "表D. 0.1-1", "表 D. 0. 1-1"]
         for c in self.all:
             for b in bad:
                 self.assertNotIn(b, c["text"], f"{c['chunk_id']} 仍含 OCR 错字 {b!r}")

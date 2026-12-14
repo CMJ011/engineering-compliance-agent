@@ -94,6 +94,10 @@ TEXT_FIXES = [
     ("bui1ding", "building"),
     ("evidentia1", "evidential"),
     ("inspection 10t", "inspection lot"),
+    ("表0. 0.1-2", "表 D.0.1-2"),
+    ("表 D. 0. 1-1", "表 D.0.1-1"),
+    ("表 D. 0.1-1", "表 D.0.1-1"),
+    ("表D. 0.1-1", "表 D.0.1-1"),
 ]
 # 编号列表项（条文内的 1/2/3… 款）
 LIST_ITEM = re.compile(r"^\s{2,}(\d{1,2})\s+\S")
