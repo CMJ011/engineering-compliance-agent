@@ -38,6 +38,13 @@ if ANN_FILE.exists():
     for _item in json.loads(ANN_FILE.read_text(encoding="utf-8")).get("annotations", []):
         ANNOTATIONS[_item["chunk_id"]] = _item
 
+# 结构化定性义务（P2.8）：required_components（不依赖数值的强制组件要求）
+OBS_FILE = ROOT / "data" / "annotations" / "obligations_v0.json"
+OBLIGATIONS = {}
+if OBS_FILE.exists():
+    for _item in json.loads(OBS_FILE.read_text(encoding="utf-8")).get("obligations", []):
+        OBLIGATIONS[_item["chunk_id"]] = _item
+
 
 def backfill(c):
     cid = c["chunk_id"]
@@ -84,6 +91,8 @@ def backfill(c):
     else:
         c.setdefault("requirement_key", None)
         c.setdefault("strictness", None)
+    obs = OBLIGATIONS.get(cid)
+    c["required_components"] = list(obs["required_components"]) if obs else None
     c.setdefault("duplicate_of", None)
     c.setdefault("duplicate_status", "original")
     # 甲方明确要求字段（V2 Phase 0 补充；平台基准库无甲方要求 → 默认 False/None）

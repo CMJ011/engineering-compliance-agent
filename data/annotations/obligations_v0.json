@@ -1,0 +1,13 @@
+{
+  "version": "v0.1",
+  "note": "结构化定性义务（P2.8）：供 requirement_check 对定性要求（不依赖数值/单位）做组件覆盖判定；只作为强制底线条文的组件要求，不改变数值型 A 规则。synthetic 夹具不写入本文件。",
+  "component_catalog": ["主控项目", "一般项目"],
+  "obligations": [
+    {
+      "chunk_id": "GB55032-2022#4.2.2",
+      "requirement_key": "inspection_batch_acceptance",
+      "required_components": ["主控项目", "一般项目"],
+      "note": "检验批质量验收应包含主控项目和一般项目（强制底线：不得只验收一般项目或取消主控项目）"
+    }
+  ]
+}

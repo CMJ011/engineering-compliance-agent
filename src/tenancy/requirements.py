@@ -60,6 +60,39 @@ def _tenant_chunk_ids(tenant_id):
     return ids
 
 
+def load_contract_manifest(tenant_id):
+    """合同完整性声明（tenants/<id>/client_requirements.json 的 contract 字段）。
+
+    返回 {"complete": bool}（未声明 complete 视为不完整，只能『以已提供文件为限』）。
+    """
+    p = manifest_path(tenant_id)
+    if not p.exists():
+        return {"complete": False}
+    data = json.loads(p.read_text(encoding="utf-8"))
+    c = data.get("contract")
+    if not isinstance(c, dict):
+        return {"complete": False}
+    out = {"complete": bool(c.get("complete", False))}
+    if c.get("note"):
+        out["note"] = c["note"]
+    return out
+
+
+def set_contract_completeness(tenant_id, complete, note=None):
+    """声明该租户已提供合同是否完整（contract.complete）。"""
+    validate_tenant_id(tenant_id, allow_platform=False)
+    p = manifest_path(tenant_id)
+    data = {"tenant_id": tenant_id, "requirements": []}
+    if p.exists():
+        data = json.loads(p.read_text(encoding="utf-8"))
+        data.setdefault("requirements", [])
+    data["contract"] = {"complete": bool(complete)}
+    if note:
+        data["contract"]["note"] = note
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return data["contract"]
+
+
 def mark_requirement(tenant_id, chunk_id, fields, unmark=False):
     """写入/更新 manifest；chunk 必须存在于该租户私有库。返回更新后的条目或 None（取消标记）。"""
     validate_tenant_id(tenant_id, allow_platform=False)

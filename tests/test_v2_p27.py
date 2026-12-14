@@ -87,10 +87,15 @@ class TestRouting(unittest.TestCase):
         self.assertTrue(is_requirement_check_query(
             "检验批容量 91~150 的最小抽样数量不低于 10 件，能否执行？"))
         self.assertTrue(is_requirement_check_query("缺陷责任期不超过 18 个月，可以吗"))
-        # 既有基线与 P2.5 合并路径问句不得被劫持
+        # P2.8：定性要求（不依赖数值/单位/关键词）也进入 requirement_check
+        self.assertTrue(is_requirement_check_query("甲方要求只验收一般项目可以吗"))
+        self.assertTrue(is_requirement_check_query("甲方要求取消主控项目验收可以吗"))
+        self.assertTrue(is_requirement_check_query("主控项目不得验收可以吗"))
+        self.assertTrue(is_requirement_check_query("甲方要求仅验收一般项目，是否允许"))
+        # 既有基线与 P2.5 合并路径问句（非要求结构）不得被劫持
         self.assertFalse(is_requirement_check_query("检验批容量是 100 时，最小抽样数量是多少"))
         self.assertFalse(is_requirement_check_query(
-            "检验批质量应按主控项目和一般项目验收，甲方要求只验收一般项目可以吗"))
+            "检验批质量应按主控项目和一般项目验收，甲方另有要求怎么执行"))
         self.assertFalse(is_requirement_check_query("缺陷责任期最长不能超过多少个月"))
 
     def test_platform_pipeline_routes_requirement_check(self):

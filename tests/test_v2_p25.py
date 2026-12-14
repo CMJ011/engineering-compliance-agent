@@ -212,7 +212,7 @@ class TestPipelineV2EndToEnd(unittest.TestCase):
             "issued_by": "甲方代表", "issued_at": "2026-12-01", "written": True})
         clear_cache()
         p = Pipeline(tenant_id=T_F)
-        out, se, ce = p.check("检验批质量应按主控项目和一般项目验收，甲方要求只验收一般项目可以吗")
+        out, se, ce = p.check("检验批质量验收包含主控项目和一般项目，甲方若仅要求验收一般项目如何执行")
         self.assertEqual(se, [])
         self.assertEqual(ce, [])
         self.assertEqual(out["gate"], "answer")

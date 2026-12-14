@@ -16,7 +16,8 @@ sys.path.insert(0, str(ROOT))
 
 from src.tenancy.registry import (create_tenant, delete_tenant, list_tenants,  # noqa: E402
                                   tenant_paths)
-from src.tenancy.requirements import mark_requirement  # noqa: E402
+from src.tenancy.requirements import (mark_requirement,  # noqa: E402
+                                      set_contract_completeness)
 from src.v2.search import clear_cache  # noqa: E402
 
 
@@ -43,6 +44,11 @@ def main():
     m.add_argument("--contract-conflict", action="store_true")
     m.add_argument("--tender-conflict", action="store_true")
     m.add_argument("--unmark", action="store_true")
+    c = sub.add_parser("contract")
+    c.add_argument("tenant_id")
+    c.add_argument("--complete", choices=("true", "false"), required=True,
+                   help="是否声明已提供合同完整（未声明时结论只能『以已提供文件为限』）")
+    c.add_argument("--note", default=None)
     a = ap.parse_args()
     try:
         if a.cmd == "list":
@@ -74,6 +80,11 @@ def main():
             entry = mark_requirement(a.tenant_id, a.chunk, fields, unmark=a.unmark)
             clear_cache()
             print("marked:" if entry else "unmarked:", a.chunk if entry is None else entry)
+            return 0
+        if a.cmd == "contract":
+            res = set_contract_completeness(a.tenant_id, a.complete == "true", note=a.note)
+            clear_cache()
+            print("contract:", res)
             return 0
     except ValueError as e:
         print("ERROR:", e)

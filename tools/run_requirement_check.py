@@ -70,7 +70,8 @@ def main():
     except ValueError as e:
         print("ERROR:", e)
         return 2
-    keys = ("executable", "reason", "tenant_id", "parsed", "minimum_standards",
+    keys = ("executable", "reason", "tenant_id", "has_contract", "contract_status",
+            "need_manual_review", "parsed", "minimum_standards",
             "related_standards", "differences", "contract_note", "reminders", "warnings",
             "citations", "answer", "extraction", "validation_errors")
     payload = r if a.full else {k: r.get(k) for k in keys}
