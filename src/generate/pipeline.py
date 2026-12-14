@@ -345,15 +345,10 @@ class Pipeline:
         from src.v2.merge import merge_candidates
 
         dom = domain(query)
-        lib = search_libraries(self.tenant_id, query, top_k=8)
+        lib = search_libraries(self.tenant_id, query, top_k=8, domain=dom)
 
-        def _keep(d):
-            st = str(d.get("source_type", ""))
-            is_contract = st in ("contract_template", "client_contract")
-            return is_contract if dom == "contract" else (not is_contract)
-
-        plat = [d for _, d in lib["platform_hits"] if _keep(d)]
-        ten = [d for _, d in lib["tenant_hits"] if _keep(d)]
+        plat = [d for _, d in lib["platform_hits"]]
+        ten = [d for _, d in lib["tenant_hits"]]
         juris = ["CN", "enterprise:%s" % self.tenant_id, "project:%s" % self.tenant_id]
         for d in ten:
             j = d.get("jurisdiction")

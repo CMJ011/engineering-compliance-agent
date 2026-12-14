@@ -1,0 +1,381 @@
+# -*- coding: utf-8 -*-
+"""V2 P2.6：A 规则 requirement_check —— 用户提出要求「可执行性」判定（确定性规则，不调用 LLM）。
+
+输入：用户自由文本（优先）或结构化 dict：
+  {"requirement_key": ..., "strictness": {"direction": min|max|exact, "value", "unit", "condition"}}
+提取 requirement_key / 条件 / 值 / 单位 / 方向；无法解析或缺少结构 → unknown。
+LLM 只能做抽取（通过 `extractor` 传入，只在规则解析失败时调用），**最终比较全部用规则**。
+
+最低标准：platform 的 mandatory_engineering_code 且 status=in_force；
+  · unverified 仍保留为底线（仅 warning: mandatory_floor_unverified / platform_unverified_text）
+  · 多个适用强制条款时**全部满足**才算可执行
+判定：
+  · 低于强制底线 → False + 引强制标准
+  · 等于 / 高于强制底线 → True
+  · 低于平台推荐性标准（但满足底线）→ True + 「低于推荐性标准」提醒
+  · 高于推荐性标准 → True + 「更严格」提醒
+  · 合同未约定但满足底线 → True + 「额外项目要求 / 建议书面确认」提醒
+  · 无可比基线 / 跨体系不可比 → None (unknown)
+输出：executable(bool|None), minimum_standards[], related_standards[], differences,
+      contract_note, reminders, warnings, citations, clauses, answer, trace
+引用：clauses/citations 可由 src.generate.schema.verify_citations 与 check_value_fabricated 校验。
+"""
+import json
+import re
+
+from src.adjudicate.admissibility import admissibility
+from src.retrieval.bm25 import load_support_corpus
+from src.v2.merge import MANDATORY, cmp_strictness, strictness_of
+
+# 规范化条件（必须与 data/annotations/requirements_v0.json 及后续标注保持一致）
+CANON_COND = {
+    "inspection_batch_min_sample": "检验批容量 91~150 的最小抽样数量",
+    "sampling_error_probability": "主控项目错判概率α和漏判概率β",
+    "defect_liability_period": "缺陷责任期上限",
+    "commencement_notice_lead_days": "开工通知提前天数",
+    "inspection_batch_acceptance": "检验批验收严格度（主控项目全部合格为最严基准）",
+}
+
+# 关键词 → requirement_key（顺序：更具体的在前）
+KEYWORDS = [
+    ("inspection_batch_min_sample", ("最小抽样数量", "抽样数量")),
+    ("sampling_error_probability", ("错判概率", "漏判概率")),
+    ("defect_liability_period", ("缺陷责任期",)),
+    ("commencement_notice_lead_days", ("开工通知",)),
+    ("inspection_batch_acceptance", ("检验批验收",)),
+]
+
+DIR_MAP = {
+    "不得低于": "min", "不得少于": "min", "不低于": "min", "不少于": "min", "不小于": "min",
+    "至少": "min", "≥": "min", ">=": "min", "高于": "min", "大于": "min", "超过": "min", ">": "min",
+    "不得高于": "max", "不得大于": "max", "不得超过": "max", "不高于": "max", "不大于": "max",
+    "不超过": "max", "不多于": "max", "最多": "max", "至多": "max", "≤": "max", "<=": "max",
+    "低于": "max", "小于": "max", "<": "max",
+    "等于": "exact", "精确为": "exact", "＝": "exact", "=": "exact",
+}
+DIR_RE = re.compile("|".join(re.escape(t) for t in sorted(DIR_MAP, key=len, reverse=True)))
+UNIT_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(个月|小时|毫米|MPa|mm|米|m|天|日|年|月|%|％|件|个|次|人|层|度|℃)")
+_UNIT_NORM = {"％": "%", "个月": "月", "日": "天"}
+
+
+def _norm_unit(u):
+    u = (u or "").strip()
+    return _UNIT_NORM.get(u, u)
+
+
+def _bad(reason, raw=""):
+    return {"ok": False, "reason": reason, "raw": raw}
+
+
+def _num(v):
+    try:
+        return int(v) if float(v).is_integer() else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _from_struct(obj, raw, source):
+    rk = obj.get("requirement_key")
+    if rk not in CANON_COND:
+        return _bad("unparsed_requirement", raw)
+    st = obj.get("strictness") if isinstance(obj.get("strictness"), dict) else obj
+    cond = st.get("condition") or CANON_COND[rk]
+    ordinal = st.get("ordinal")
+    if ordinal is not None:
+        v = _num(ordinal)
+        if v is None:
+            return _bad("missing_structure", raw)
+        strict = {"ordinal": v, "unit": st.get("unit") or "ordinal",
+                  "condition": cond, "source": "rule"}
+    else:
+        direction = st.get("direction")
+        value = _num(st.get("value"))
+        unit = _norm_unit(st.get("unit"))
+        if direction not in ("min", "max", "exact") or value is None or not unit:
+            return _bad("missing_structure", raw)
+        strict = {"direction": direction, "value": value, "unit": unit,
+                  "condition": cond, "source": "rule"}
+    return {"ok": True, "requirement_key": rk, "condition": cond, "strictness": strict,
+            "raw": raw, "extract_source": source}
+
+
+def parse_requirement(text, extractor=None):
+    """自由文本优先 → 结构化；解析失败且给了 extractor（LLM 抽取）→ 尝试一次；仍失败 → unknown。"""
+    raw = text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)
+    if isinstance(text, dict):
+        res = _from_struct(text, raw, "structured")
+        return res
+
+    s = str(text or "")
+    dm = DIR_RE.search(s)
+    um = UNIT_RE.search(s)
+    rk = next((k for k, kws in KEYWORDS if any(kw in s for kw in kws)), None)
+    cond = None
+    if rk == "inspection_batch_min_sample":
+        if re.search(r"91\s*[~～\-—至]\s*150", s) or ("91" in s and "150" in s):
+            cond = CANON_COND[rk]
+    elif rk is not None:
+        cond = CANON_COND[rk]
+
+    ok = bool(dm and um and rk and cond)
+    if ok:
+        direction = DIR_MAP[dm.group(0)]
+        value = _num(um.group(1))
+        unit = _norm_unit(um.group(2))
+        if value is not None and unit:
+            strict = {"direction": direction, "value": value, "unit": unit,
+                      "condition": cond, "source": "rule"}
+            return {"ok": True, "requirement_key": rk, "condition": cond,
+                    "strictness": strict, "raw": raw, "extract_source": "rule"}
+
+    if extractor is not None:
+        try:
+            obj = extractor(s)
+        except Exception:  # noqa: BLE001 —— LLM 抽取失败不影响规则判定，直接 unknown
+            obj = None
+        if isinstance(obj, dict):
+            res = _from_struct(obj, raw, "llm")
+            if res.get("ok"):
+                return res
+
+    if rk is None:
+        return _bad("unparsed_requirement", raw)
+    if not dm or not um:
+        return _bad("missing_structure", raw)
+    return _bad("missing_condition", raw)
+
+
+def _role(c):
+    if c.get("authority_level") == MANDATORY and c.get("tenant_id", "platform") == "platform":
+        return "mandatory_floor"
+    if c.get("source_type") in ("contract_template", "client_contract"):
+        return "contract"
+    if c.get("source_type") == "standard" and c.get("binding_status") == "recommended":
+        return "recommended"
+    return "other"
+
+
+def _pub_standard(c, role, cmp, requirement):
+    st = strictness_of(c)
+    return {
+        "ref": c.get("chunk_id"),
+        "doc_id": c.get("doc_id"),
+        "doc_title": c.get("doc_title"),
+        "clause_no": c.get("clause_no"),
+        "version": c.get("version") or c.get("doc_version"),
+        "role": role,
+        "authority_level": c.get("authority_level"),
+        "binding_status": c.get("binding_status"),
+        "status": c.get("status"),
+        "verification_status": c.get("verification_status"),
+        "strictness": st,
+        "relation": cmp,      # a_stricter=要求更严；b_stricter=基线更严；equal；unknown
+        "text": c.get("text"),
+    }
+
+
+def _clause(c):
+    return {
+        "chunk_id": c.get("chunk_id"),
+        "clause_no": c.get("clause_no"),
+        "doc": "%s-%s" % (c.get("doc_id"), c.get("doc_version")),
+        "doc_title": c.get("doc_title"),
+        "text": c.get("text"),
+    }
+
+
+def _note_for(cmp, role):
+    if role == "mandatory_floor" and cmp == "b_stricter":
+        return "低于强制规范底线，不可采用"
+    if role == "mandatory_floor":
+        return "满足强制规范底线"
+    if role == "recommended":
+        if cmp == "b_stricter":
+            return "低于推荐性标准（相关规范更严，请知悉）"
+        if cmp == "a_stricter":
+            return "高于推荐性标准（更严格）"
+        return "与推荐性标准一致"
+    if role == "contract":
+        if cmp == "b_stricter":
+            return "低于合同约定（合同要求更严）"
+        if cmp == "a_stricter":
+            return "高于合同约定（更严格）"
+        return "与合同约定一致"
+    return "相关条文"
+
+
+def check_requirement(requirement, corpus=None, extractor=None, context=None):
+    """A 规则：判定用户要求是否可执行（可执行 True / 不可执行 False / 无法判定 None）。"""
+    context = context or {}
+    raw = requirement if isinstance(requirement, str) else json.dumps(requirement, ensure_ascii=False)
+    trace = []
+    parsed = parse_requirement(requirement, extractor=extractor)
+    warnings, reminders, differences = [], [], []
+    minimum, related, uncomparable = [], [], []
+    if not parsed.get("ok"):
+        trace.append({"step": "parse", "ok": False, "reason": parsed.get("reason")})
+        return {
+            "executable": None, "reason": parsed.get("reason", "missing_structure"),
+            "parsed": parsed, "requirement": raw,
+            "minimum_standards": [], "related_standards": [], "differences": [],
+            "contract_note": "", "reminders": [], "warnings": [],
+            "citations": [], "clauses": [],
+            "answer": "无法判定：未能从要求中提取结构化信息（缺少事项 / 方向 / 数值 / 单位 / 条件）。",
+            "trace": trace + [{"step": "final", "executable": None}],
+        }
+    trace.append({"step": "parse", "ok": True, "requirement_key": parsed["requirement_key"],
+                  "strictness": parsed["strictness"], "extract_source": parsed["extract_source"]})
+
+    req_st = parsed["strictness"]
+    key = parsed["requirement_key"]
+    if corpus is None:
+        corpus = load_support_corpus("platform")
+
+    for c in corpus:
+        if c.get("requirement_key") != key:
+            continue
+        if c.get("status", "in_force") != "in_force":
+            trace.append({"step": "baseline_skip", "ref": c.get("chunk_id"), "why": "not_in_force"})
+            continue
+        adm = admissibility(c)
+        if not adm["admissible"]:
+            trace.append({"step": "baseline_skip", "ref": c.get("chunk_id"),
+                          "why": ",".join(adm["reasons"])})
+            continue
+        role = _role(c)
+        bst = strictness_of(c)
+        if bst is None:
+            uncomparable.append({"ref": c.get("chunk_id"), "role": role, "reason": "baseline_missing_strictness"})
+            continue
+        cmp = cmp_strictness(req_st, bst)
+        if cmp == "unknown":
+            uncomparable.append({"ref": c.get("chunk_id"), "role": role, "reason": "incomparable_cross_system"})
+            trace.append({"step": "compare", "ref": c.get("chunk_id"), "relation": "unknown"})
+            continue
+        entry = _pub_standard(c, role, cmp, parsed)
+        entry["admissibility_warnings"] = adm["warnings"]
+        if role == "mandatory_floor":
+            minimum.append(entry)
+            for w in adm["warnings"]:
+                if w not in warnings:
+                    warnings.append(w)
+            if c.get("verification_status") == "unverified" and "mandatory_floor_unverified" not in warnings:
+                warnings.append("mandatory_floor_unverified")
+        else:
+            related.append(entry)
+        differences.append({
+            "ref": c.get("chunk_id"), "role": role, "relation": cmp,
+            "baseline_strictness": bst, "requirement_strictness": req_st,
+            "detail": _note_for(cmp, role),
+        })
+        trace.append({"step": "compare", "ref": c.get("chunk_id"), "role": role, "relation": cmp})
+
+    # ---- 判定
+    executable, reason = None, None
+    contract_cmps = [e for e in related if e["role"] == "contract"]
+    rec_cmps = [e for e in related if e["role"] == "recommended"]
+
+    if minimum:
+        violations = [e for e in minimum if e["relation"] == "b_stricter"]
+        if violations:
+            executable, reason = False, "below_mandatory_floor"
+            reminders.append({"code": "below_mandatory_floor",
+                              "note": "该要求低于强制规范底线，不可作为合规结论"})
+        else:
+            executable, reason = True, "ok"
+            if any(e["relation"] == "b_stricter" for e in rec_cmps):
+                reminders.append({"code": "lower_than_recommended",
+                                  "note": "满足强制底线，但低于平台推荐性标准（相关规范更严，请知悉）"})
+            if rec_cmps and all(e["relation"] == "a_stricter" for e in rec_cmps):
+                reminders.append({"code": "stricter_than_recommended",
+                                  "note": "高于推荐性标准（更严格）"})
+            if any(e["relation"] == "equal" for e in rec_cmps) and \
+                    not any(e["relation"] in ("a_stricter", "b_stricter") for e in rec_cmps):
+                reminders.append({"code": "equal_to_recommended", "note": "与推荐性标准一致"})
+    else:
+        if uncomparable and not related:
+            executable, reason = None, "incomparable_cross_system"
+        elif related:
+            executable, reason = None, "no_mandatory_baseline"
+        elif uncomparable:
+            executable, reason = None, "baseline_missing_strictness" if all(
+                u["reason"] == "baseline_missing_strictness" for u in uncomparable) else "incomparable_cross_system"
+        else:
+            executable, reason = None, "no_comparable_baseline"
+
+    # ---- 合同说明（contract_note）
+    contract_note = ""
+    if executable is not None:
+        if not contract_cmps:
+            contract_note = "合同未约定该事项：属额外项目要求，建议书面确认。"
+            reminders.append({"code": "extra_project_requirement",
+                              "note": "合同未约定，属额外项目要求，建议书面确认"})
+        else:
+            if any(e["relation"] == "b_stricter" for e in contract_cmps):
+                contract_note = "合同已有约定且要求更严：请按合同执行，或由甲方书面变更。"
+                reminders.append({"code": "lower_than_contract",
+                                  "note": "低于合同约定（合同要求更严），请核对或书面变更"})
+            elif any(e["relation"] == "a_stricter" for e in contract_cmps):
+                contract_note = "高于合同约定：属更严格要求，建议书面变更/确认。"
+                reminders.append({"code": "stricter_than_contract",
+                                  "note": "高于合同约定，建议书面变更/确认"})
+            else:
+                contract_note = "与合同约定一致。"
+    else:
+        if contract_cmps:
+            contract_note = "合同/示范文本有相关约定，但缺少强制规范基线，暂无法判定可执行性。"
+
+    if uncomparable:
+        warnings.append("uncomparable_baseline")
+
+    # ---- 引用（只引用列出的标准）
+    cited, seen = [], set()
+    for e in minimum + related:
+        cid = e["ref"]
+        if cid not in seen:
+            seen.add(cid)
+            cited.append(cid)
+    by_cid = {c.get("chunk_id"): c for c in corpus}
+    clauses = [_clause(by_cid[cid]) for cid in cited if cid in by_cid]
+
+    if executable is True:
+        ans = "可执行：满足强制规范底线。" if reason == "ok" else "可执行。"
+        if reminders:
+            seen_notes = []
+            for r in reminders:
+                if r["note"] not in seen_notes:
+                    seen_notes.append(r["note"])
+            ans += " 提醒：" + "；".join(seen_notes) + "。"
+    elif executable is False:
+        ans = "不可执行：该要求低于强制规范底线，不能作为合规结论依据。"
+    else:
+        ans_map = {
+            "no_mandatory_baseline": "无法判定：缺少适用的平台强制规范基线（仅有推荐性/合同条文，不构成最低标准）。",
+            "incomparable_cross_system": "无法判定：要求与基线跨体系/不可比（单位、方向或条件不一致）。",
+            "no_comparable_baseline": "无法判定：没有可比对的基线条文。",
+            "baseline_missing_strictness": "无法判定：基线条文缺少结构化严格度数据。",
+            "missing_structure": "无法判定：要求缺少结构化信息（事项 / 方向 / 数值 / 单位 / 条件）。",
+            "unparsed_requirement": "无法判定：要求无法解析为可比对的事项。",
+            "missing_condition": "无法判定：要求缺少适用条件（例如检验批容量区间）。",
+        }
+        ans = ans_map.get(reason, "无法判定。")
+    trace.append({"step": "final", "executable": executable, "reason": reason})
+
+    return {
+        "executable": executable,
+        "reason": reason,
+        "parsed": parsed,
+        "requirement": raw,
+        "minimum_standards": minimum,
+        "related_standards": related,
+        "uncomparable": uncomparable,
+        "differences": differences,
+        "contract_note": contract_note,
+        "reminders": reminders,
+        "warnings": warnings,
+        "citations": cited,
+        "clauses": clauses,
+        "answer": ans,
+        "trace": trace,
+    }

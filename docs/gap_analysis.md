@@ -1,6 +1,6 @@
 # V2 Gap Analysis 与最小可演示方案（Phase 0：只设计，不实现）
 
-> 状态：**V2 Phase 0 设计定稿 + P1 租户骨架 + P2 两库检索合并 + P2.5 端到端接线已完成（2026-12-14，155 tests）**；**P3 待开始**（完整 gate=conflict 输出 / 客户选择 / 决策日志）。
+> 状态：**V2 Phase 0 设计定稿 + P1 租户骨架 + P2 两库检索合并 + P2.5 端到端接线 + P2.6 requirement_check 规则与域过滤下推已完成（2026-12-14，173 tests）**；**P3 待开始**（完整 gate=conflict 输出 / 客户选择 / 决策日志）。
 > 约束：V2 仍**保持单 Agent**（节点 / 模块分层，不引入多 Agent，理由见 §9）。
 > 基线：v0.8（S-3.2 收尾）—— 索引 538（规范 124 + 合同 414）；标准 22 条无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）；
 > C5 规则裁决 10/10（独立报告，未接入 pipeline）；B-25 合同问答 10/10；B-17 LLM live 通过（deepseek-flash）；SAMR 核对 13/402。
@@ -63,6 +63,19 @@
 | **R0-6 版本冲突** | 同标准号不同版本、无法按 `effective_from`/`status` 判定现行有效版本 → `conflict`（两版并列 + 日期），不硬判 |
 | **R0-7 strictness 缺失** | 两库同事项需要比较「更严」但任一方无结构化 `strictness` → **不硬判，进 `conflict`** |
 | **R0-8 甲方明确要求（优先级）** | 非强制范围内按**甲方明确要求**执行（即使来自未纳入合同的企业标准，也作为项目要求）；**优先级：强制规范底线 > 甲方明确要求 >（无甲方明确要求时）同等适用取更严**。<br>· 低于强制底线 → `admissible=false`，不能作合规结论；<br>· 与合同/招标文件冲突 → 按甲方展示 + `standard_reminders[]` 提示需书面变更/确认；<br>· 口头要求（`written=false`）→ 记录并提示补书面确认；<br>· 上传规范未标记为甲方要求 → 仅参考（advisory）并**询问是否采纳为甲方要求** |
+
+### 2.1.1 A 规则 requirement_check（P2.6；用户要求可执行性判定）
+
+| 项 | 规则 |
+|---|---|
+| **输入与抽取** | 用户要求**自由文本优先**（或结构化 dict）；规则正则抽取 `requirement_key` / 方向（min 越大越严 / max 越小越严 / exact）/ 数值 / 单位 / 条件；无法解析 → `unparsed_requirement`，缺方向/数值/单位/条件 → `missing_structure`；可选 `extractor`（LLM）**只做抽取**，且仅在规则解析失败时调用；**最终比较全部用规则** |
+| **最低标准（强制底线）** | 仅 `platform` 的 `authority_level=mandatory_engineering_code` 且 `status=in_force`；**`unverified` 仍保留为底线**，只产生 warning（`mandatory_floor_unverified` / `platform_unverified_text`）；**多个适用强制条款时全部满足** |
+| **判定** | 低于强制底线 → `executable=false` + `reason=below_mandatory_floor`（引强制标准）；等于/高于底线 → `true`；低于平台推荐性标准（但满足底线）→ `true` + reminder `lower_than_recommended`（低于推荐性标准）；高于推荐性标准 → `true` + `stricter_than_recommended`（更严格）；合同未约定但满足底线 → `true` + `contract_note` + `extra_project_requirement`（额外项目要求 / 建议书面确认）；无可比基线 / 跨体系 → `executable=null`（`no_mandatory_baseline` / `incomparable_cross_system` / `no_comparable_baseline` / `baseline_missing_strictness`） |
+| **输出** | `executable`(true/false/null) · `reason` · `minimum_standards[]` · `related_standards[]` · `differences` · `contract_note` · `reminders` · `warnings` · `citations` · `clauses` · `answer` · `trace` |
+| **引用校验** | `clauses/citations` 继续过 `verify_citations`（存在性/集合内/支持性）与 `check_value_fabricated`；CLI `tools/run_requirement_check.py` 输出 `validation_errors` |
+| **边界（未做）** | 独立规则/CLI，**未接入 Pipeline 主问答路由**；平台数值型强制基线目前为 0（GB55032 仅 `4.2.2` ordinal 1 标注）→ 纯数值要求常判 `no_mandatory_baseline`（backlog V2-22） |
+
+> **域过滤下推（P2.6）**：`search_libraries(tenant_id, query, top_k, domain=None)` 将 standard/contract 域过滤下推到 BM25 `predicate`（只对目标域排序取 top_k），避免 P2.5 在 pipeline 内先检索 top8 再过滤导致「top8 被另一域占满」的漏召回；`domain=None` 保持旧行为（backward compat）。
 
 ### 2.2 同标准多版本 / 重复副本
 
@@ -172,13 +185,14 @@
 | CLI（最小） | `python tools/run_v2_query.py --tenant <id> --query "..."`（P2.5 已实现）；`python tools/tenant_admin.py mark <id> --chunk <cid> --source client_instruction --id CR-01 --by 甲方代表 --at 2026-12-01 --written true [--contract-conflict] [--tender-conflict]`（P2.5）；`python tools/run_v2_choose.py --decision <id> --option <OPT-1> --by <who> --reason "..."` |
 | HTTP（可选，后续） | `POST /v2/query`（Header `X-Tenant-Id`）/ `POST /v2/decisions/{id}/choose` |
 
-## 8. 分阶段实施计划（P1、P2、P2.5 已完成；P3 待开始；每阶段独立验收）
+## 8. 分阶段实施计划（P1、P2、P2.5、P2.6 已完成；P3 待开始；每阶段独立验收）
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | **P1 租户骨架（已完成）** | chunk schema v2 回填（`tenant_id="platform"` + `source_type` 持久化 + `version/mandatory/contract_included/verification_status/official_verified/verification_scope/binding_status/issuer/scope/requirement_key/strictness/duplicate_of/duplicate_status/client_requirement/requirement_source/requirement_id/issued_by/issued_at/written`）；`tenants/<id>/` 目录 + 租户管理；`load_corpus(tenant_id)`、`load_support_corpus(tenant_id)` **强制过滤**；`tenants/` 与 `data/runtime/` 进 `.gitignore`；R0-4 `admissibility()` 纯函数（**P2 已接入 `merge_candidates`**）；T 组测试 + 可采性测试 | **已通过**：133 tests（含 C-33 护栏；当前总计 155）；既有 42 条评估无退化；T 组 11 条 + 可采性/元数据 13 条：GB55032 强制底线不因 unverified 排除、manual_review 阻断、客户 unverified 可采带警告、平台 chunk 均有 source_type |
 | **P2 两库检索合并（已完成）** | `src/v2/search.py::search_libraries` + `src/v2/merge.py::merge_candidates`（隔离守卫 → 适用性 → R0-4 可采性 → 同版本去重/版本 → R0-8 甲方明确要求 → R5 更严 → 互补/拒答）；输出 `gate_hint` + `decision_trace`；平台不收录地方/企业标准 | **已通过**：C5-tenant **14/14**（`eval/c5_tenant_cases.json`，全部 synthetic）；「两边都无 → fallback，不用相似替代」通过；旧 42 条不退化；**145 tests（P2 时点）** |
 | **P2.5 端到端接线（已完成）** | Pipeline 租户路径 `_run_v2`：`search_libraries` + `merge_candidates` 接线（**平台-only 路径不变**；保留标准/合同 `domain()` 路由）；`gate_hint=conflict_required` → 安全状态 `gate=fallback`（**不强行输出单一答案**，完整冲突输出留 P3）；甲方要求入口 `src/tenancy/requirements.py` + `tenant_admin.py mark`（`tenants/<id>/client_requirements.json`；**未标记上传仍 advisory，不自动假设上传即甲方要求**）；平台标注 `data/annotations/requirements_v0.json`（人工 5 条核心事项：GB50300 3.0.9 / 3.0.10、GF2017 通用 15.2.1 / 7.3.2、GB55032 4.2.2；其余保持 null → conflict；C5T synthetic 不进标注）；租户路径**不调用外部 LLM**（私有内容默认不外发）；`tools/run_v2_query.py` 最小 CLI | **已通过**：`tests/test_v2_p25.py` 10 条（真实平台 chunk + 租户 fixture 端到端：未标记 advisory / 标记后甲方要求胜出 / conflict_required 安全状态 / 低于强制底线 blocked / 平台-only 路径不变；manifest 往返；真实平台条文标注后可比较）；**155 tests**；C5T-13 增 `recommended_standard_advisory` + `winner_binding_status` 断言；既有 42 条基线无退化 |
+| **P2.6 requirement_check + 域过滤下推（已完成）** | `src/v2/requirement_check.py::check_requirement()`（A 规则可执行性判定：强制底线 / 推荐性 / 合同 / unknown；LLM 仅可选抽取、规则比较；引用过校验）；`search_libraries(..., domain=...)` 域过滤下推到 BM25 predicate（避免 top8 被另一域占满）；`tools/run_requirement_check.py`；**不实现 P3 冲突 UI/客户选择/决策日志** | **已通过**：`tests/test_v2_p26.py` 18 条（低于/等于强制底线、高于强制但低于推荐性、高于推荐性、合同未约定但高于底线、无适用强制基线、跨体系不可比、缺结构化数据、多个强制条款全部满足、真实平台标注 `GB55032#4.2.2` 与 `GB50300#3.0.9`、LLM 仅抽取且规则判定、引用校验；标准/合同域下推与租户混合域漏召回）；**173 tests**；C5-tenant 14/14；既有 42 条基线无退化 |
 | **P3 冲突并列 + 客户选择 + 决策日志** | 冲突检测接入 pipeline 输出 `gate=conflict`；`options[]` 全字段（含 `admissible=false` 标不可采用）；选择写 JSONL 决策日志；C5 原 10 条在 V2 模式下继续通过 | 冲突时无单一结论（红线）；低于底线选项不可选（红线）；决策日志可按 `decision_id` 回放；C5 10/10 |
 | **P4 隐私开关 + 收尾** | 私有内容默认不外发 LLM（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE` 默认 false；本地 Ollama 放行）；脱敏日志；README/gap 同步；最终报告 | `P` 组测试：默认外部 LLM 调用 0 次（mock 断言）；显式开启才调用；密钥/ PII 不落日志；旧评估 + 新评估全绿 |
 

@@ -33,10 +33,10 @@
 | B-13 | 图纸识别 / BIM | 与问答链路无关，明确不做 |
 | B-14 | 真实施工组织设计网络抓取 | 涉密与版权，明确不做 |
 
-## V2 · 设计定稿 + P1/P2/P2.5 已完成（2026-12-14；P3 待开始）
+## V2 · 设计定稿 + P1/P2/P2.5/P2.6 已完成（2026-12-14；P3 待开始）
 
 > 详见 `docs/gap_analysis.md`（一页设计 / 两库 / 检索规则 / 冲突处理 / schema / 评估 / 分阶段计划 / 风险验收）。
-> 状态：**Phase 0 设计定稿；P1 租户骨架（C-30/C-32/C-33）+ P2 两库检索合并（C-34）+ P2.5 端到端接线（C-35）已完成；P3 待指令**；保持单 Agent。
+> 状态：**Phase 0 设计定稿；P1 租户骨架（C-30/C-32/C-33）+ P2 两库检索合并（C-34）+ P2.5 端到端接线（C-35）+ P2.6 requirement_check 与域过滤下推（C-36）已完成；P3 待指令**；保持单 Agent。
 
 | ID | 事项 | 状态 |
 |---|---|---|
@@ -66,14 +66,18 @@
 | V2-18 | C5-tenant 扩至 **12~14 条**：甲方更宽（仍高于底线）/ 低于强制底线 / 口头要求 / 与合同·招标冲突 / 未标记规范 / 同版本副本 / 不同版本 / 未入合同企业标准 / 无 strictness / 版本冲突 | **已建并通过（C-34，14 条全 synthetic，14/14）**；C5T-13 在 P2.5 补 R0-2「推荐性」断言 |
 | V2-19 | **contract_conflict / tender_conflict 自动检测**（基于 `requirement_key` 或条款语义比对） | **未做（MVP 用人工 manifest 标记，不伪装自动检测）** |
 | V2-20 | **平台标注覆盖扩展**（当前仅 5 条人工标注：GB50300 3.0.9 / 3.0.10、GF2017 通用 15.2.1 / 7.3.2、GB55032 4.2.2；其余 571 条 `requirement_key/strictness` 仍为 null → 不硬判） | 设计内：未标注进 conflict；扩展标注待后续 |
+| V2-21 | **A 规则 requirement_check（P2.6）**：用户要求自由文本/结构化 → 抽取 requirement_key/方向/值/单位/条件（LLM 仅可选抽取）→ 规则判定 executable(true/false/null) + minimum_standards/related_standards/differences/contract_note/reminders/citations；最低标准 = platform 强制规范 `status=in_force`（unverified 仅警告仍为底线、多个强制全部满足）；引用过 verify_citations/check_value_fabricated | **已完成（C-36，2026-12-14）**：`src/v2/requirement_check.py` + `tools/run_requirement_check.py` + `tests/test_v2_p26.py`；未接 Pipeline 主路由 |
+| V2-22 | **平台数值型强制底线基线缺失**：GB55032 68 条强制条文目前仅 `4.2.2` 做了 ordinal=1 标注，无数值型（min/max）强制基线 → 纯数值要求（如最小抽样数量）判 `no_mandatory_baseline` | 待补标注（不编造数值，需逐条核对原文） |
+| V2-23 | **域过滤下推**：`search_libraries(..., domain=standard|contract)` 在 BM25 predicate 内过滤后再取 top_k（避免先 top8 再过滤导致另一域占满漏召回）；`domain=None` 保持旧行为 | **已完成（C-36，2026-12-14）**；`tests/test_v2_p26.py` 标准/合同域漏召回测试 |
 
-### V2 实施阶段（P1、P2、P2.5 已完成；P3 待开始）
+### V2 实施阶段（P1、P2、P2.5、P2.6 已完成；P3 待开始）
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | P1 | 租户骨架 + schema v2 回填 + 隔离测试骨架 | 既有 42 条不退化；T 组：跨租户/平台误收 = 0 |
 | P2 | 两库检索合并（同时检索→适用性→R0-4→去重/版本→R0-8 甲方要求→R5 更严→互补/拒答） | **已完成（C-34，2026-12-14）**：`src/v2/search.py` + `src/v2/merge.py`；C5-tenant **14/14**；无相似替代 fallback 测试通过；145 tests |
 | P2.5 | 端到端接线（Pipeline 租户路径 + manifest 入口 + 平台标注 + R0-2 统一） | **已完成（C-35，2026-12-14）**：`pipeline._run_v2`（平台-only 不变，conflict_required → 安全状态 fallback）；`src/tenancy/requirements.py` + `tenant_admin.py mark`；`data/annotations/requirements_v0.json` 5 条；`tests/test_v2_p25.py` 10 条 → **155 tests**；C5-tenant 14/14；42 条基线无退化 |
+| P2.6 | A 规则 requirement_check + 域过滤下推 | **已完成（C-36，2026-12-14）**：`src/v2/requirement_check.py`（executable true/false/null；强制底线/推荐性/合同/unknown；LLM 仅抽取）；`search_libraries(..., domain=)` BM25 predicate 下推；`tools/run_requirement_check.py`；`tests/test_v2_p26.py` 18 条 → **173 tests**；C5-tenant 14/14；42 条基线无退化 |
 | P3 | 冲突并列 + 客户选择 + 决策日志 | 冲突无单一结论；底线以下不可选；C5 10/10 |
 | P4 | 隐私开关 + 收尾文档 | P 组：默认外发 LLM = 0；既有+新评估全绿 |
 
@@ -167,7 +171,7 @@
 | C-31 | **Phase 0 甲方要求补充** | `docs/gap_analysis.md`：R0-8 甲方明确要求（优先级 **强制底线 > 甲方明确要求 > 更严**）、§2.2 版本/副本规则、schema 6 字段（client_requirement/requirement_source/requirement_id/issued_by/issued_at/written）、输出 `client_requirement_applied` + `standard_reminders[]`、C5-tenant 扩至 12~14 条；`backfill_schema_v2.py` 回填 6 字段默认值（平台 576 条），T 组断言补齐 |
 | C-30 | **V2 P1 租户骨架** | 新增 `src/tenancy/registry.py`（tenant_id 白名单 `[a-z0-9_-]{1,32}`、禁私有 `platform`、路径穿越防护、create/list/delete）；`load_corpus(tenant_id)`/`load_support_corpus(tenant_id)` 必填强制过滤；平台库禁止 `client_*` / 私有库必须 `client_*` / 跨租户 chunk 报错；`tools/backfill_schema_v2.py` 回填 576 条平台 chunk；`tools/tenant_admin.py` CLI；`.gitignore` 加 `tenants/` 与 `data/runtime/`；`tests/test_v2_tenancy.py` 11 条（跨租户/平台误收/非法 id/穿越/删租户后不可检索/字段枚举）；122 tests 全绿 |
 
-> P1（133 tests）、P2（145 tests）与 P2.5 已通过（155 tests）：`pipeline._run_v2` 接线 + 甲方要求 manifest + 平台标注 5 条 + R0-2 统一；**P3 待指令**（完整 `gate=conflict` 输出 / 客户选择 / 决策日志）；P3/P4 未开始。
+> P1（133 tests）、P2（145 tests）、P2.5（155 tests）与 P2.6 已通过（173 tests）：`pipeline._run_v2` 接线 + 甲方要求 manifest + 平台标注 5 条 + R0-2 统一 + requirement_check 规则 + 域过滤下推；**P3 待指令**（完整 `gate=conflict` 输出 / 客户选择 / 决策日志）；P3/P4 未开始。
 
 ## V2 Phase 2 已关闭（2026-12-14）
 
@@ -175,3 +179,4 @@
 |---|---|---|
 | C-34 | **V2 P2 两库检索合并 + R0-8/R5 + C5-tenant** | `src/v2/search.py::search_libraries(tenant_id, query)`：平台库 + 当前租户库同时检索（不设私有优先；平台库无 `client_*`；隔离守卫抛错）；`src/v2/merge.py::merge_candidates()`：适用性 → R0-4 可采性（unverified 不排除、manual_review 阻断、甲方指定旧版放行+提醒）→ 同版本去重（平台优先/duplicate）→ 版本（甲方指定版本/现行/冲突）→ R0-8 甲方明确要求（强制底线 > 甲方要求 > 无甲方要求取更严；`client_requirement_applied` + `standard_reminders[]` 含 stricter/looser/contract_conflict/tender_conflict/version_status；口头要求 warning；口头/书面冲突提示；未标记上传 advisory + `ask_adopt`）→ R5 严格度（仅 `requirement_key` + 结构化 `strictness`+有效 source；缺失 → conflict_required）→ 缺口互补 → 两边都无 fallback；输出 `gate_hint`（含 `conflict_required`）+ `decision_trace`；**P3 完整 gate=conflict/客户选择/决策日志未做**；`eval/c5_tenant_cases.json` 14 条全部 synthetic，C5-tenant **14/14**；`tests/test_v2_p2.py` 14 条 + 既有全部 → **145 tests** |
 | C-35 | **V2 P2.5 端到端接线 + manifest + 平台标注** | Pipeline 租户路径 `_run_v2`：`search_libraries` + `merge_candidates`（平台-only 路径不变；保留标准/合同 `domain()` 路由；`conflict_required` → 安全状态 `gate=fallback`，不强行单一答案）；`src/tenancy/requirements.py`（`tenants/<id>/client_requirements.json` 读写 + `apply_manifest` 接入 `load_corpus/load_support_corpus`；未标记仍 advisory）；`tenant_admin.py mark`（`--source/--id/--by/--at/--written/--contract-conflict/--tender-conflict/--unmark`）；`data/annotations/requirements_v0.json` 人工 5 条平台标注（GB50300 3.0.9 / 3.0.10、GF2017 通用 15.2.1 / 7.3.2、GB55032 4.2.2；`backfill_schema_v2.py` 应用）；R0-2 统一（推荐性国标参考 + `recommended_standard_advisory` + `binding_status`；C5T-13 同步）；`delete_tenant` 一并删除 manifest；`tools/run_v2_query.py`；`tests/test_v2_p25.py` 10 条 → **155 tests OK**；C5-tenant 14/14；`run_baseline/s2/b25/c5` 无退化 |
+| C-36 | **V2 P2.6 requirement_check + 域过滤下推** | `src/v2/requirement_check.py::check_requirement()`：自由文本/结构化解析（`DIR_MAP` / `UNIT_RE` / `KEYWORDS` / `CANON_COND`；`extractor` 仅规则失败时调用且不参与比较）；最低标准 = platform `mandatory_engineering_code` 且 `status=in_force`（unverified → warning `mandatory_floor_unverified` / `platform_unverified_text`，仍为底线；多个适用强制全部满足）；判定 below_mandatory_floor(False) / 满足底线(True) + lower_than_recommended / stricter_than_recommended / extra_project_requirement（合同未约定→建议书面确认）；other → null（no_mandatory_baseline / incomparable_cross_system / no_comparable_baseline / baseline_missing_strictness）；输出 minimum_standards/related_standards/differences/contract_note/reminders/warnings/citations/clauses/answer/trace；`search_libraries(..., domain=standard|contract)` 域过滤下推 BM25 predicate（`domain=None` 兼容）；pipeline `_run_v2` 直接传 `domain=dom`；`tools/run_requirement_check.py`（含 validation_errors）；`tests/test_v2_p26.py` 18 条 → **173 tests OK**；C5-tenant 14/14；C5 10/10；标准/B-25 基线无退化 |
