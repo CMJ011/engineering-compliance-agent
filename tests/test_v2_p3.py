@@ -190,10 +190,15 @@ class TestPipelineConflictDecisions(unittest.TestCase):
                       "authority_level", "binding_status", "source", "verification_status",
                       "text", "admissible", "admissible_reason"):
                 self.assertIn(k, o)
-            self.assertTrue(o["admissible"])
             self.assertTrue(o["text"])
-        floor_opt = [o for o in opts if o["ref"] == "GB55032-2022#4.2.2"][0]
+        by_ref = {o["ref"]: o for o in opts}
+        floor_opt = by_ref["GB55032-2022#4.2.2"]
         self.assertEqual(floor_opt["authority_level"], "mandatory_engineering_code")
+        self.assertTrue(floor_opt["admissible"])
+        # P3.1：非 floor 选项无法与强制底线比较（strictness=None）→ 不可选
+        t_opt = by_ref[T_C + "#Q#5.0"]
+        self.assertFalse(t_opt["admissible"])
+        self.assertEqual(t_opt["admissible_reason"], "unverifiable_against_mandatory_floor")
         self.assertTrue(out["decision_id"].startswith("D-"))
 
     def test_decision_log_and_choice_replay(self):
@@ -235,12 +240,15 @@ class TestPipelineConflictDecisions(unittest.TestCase):
         self.assertEqual(out2["previous_choice"]["chosen_by"], "张工")
         marked = [o for o in out2["options"] if o.get("previously_chosen")]
         self.assertEqual([o["option_id"] for o in marked], [opt["option_id"]])
-        # 可改选：选另一个选项 → 追加新记录，回放为最新选择
+        # P3.1：改选不可选选项被拒（T_C 租户 chunk 无 strictness → unverifiable_against_mandatory_floor）
         other = [o for o in out2["options"] if o["option_id"] != opt["option_id"]][0]
-        record_choice(T_C, out2["decision_id"], other["option_id"], "李工", reason="改选")
-        r2 = load_decision(T_C, out2["decision_id"])
-        self.assertEqual(r2["chosen_option_id"], other["option_id"])
-        self.assertEqual(r2["chosen_by"], "李工")
+        with self.assertRaises(ValueError) as ctx:
+            record_choice(T_C, out2["decision_id"], other["option_id"], "李工", reason="改选")
+        self.assertIn("unverifiable_against_mandatory_floor", str(ctx.exception))
+        self.assertIsNone(load_decision(T_C, out2["decision_id"])["chosen_option_id"])
+        r2 = load_decision(T_C, did)
+        self.assertEqual(r2["chosen_option_id"], opt["option_id"])
+        self.assertEqual(r2["chosen_by"], "张工")
 
     def test_record_choice_rejects_bad_inputs(self):
         opts = build_options([{

@@ -339,6 +339,11 @@ class Pipeline:
         out["llm_model"] = getattr(llm, "model", "")
         out["determinacy"] = "LLM语言层改写（引用/数值已校验）"
 
+    def apply_choice(self, decision_id, option_id, chosen_by, reason=""):
+        """V2 P3.1：对某次 gate=conflict 决策应用客户选择 → 生成最终结论（不调用外部 LLM）。"""
+        from src.v2.decisions import resolve_decision
+        return resolve_decision(self.tenant_id, decision_id, option_id, chosen_by, reason=reason)
+
     def _run_requirement_check(self, query, intent):
         """V2 P2.7：requirement_check 接入主 Pipeline（平台-only 路径不变）。
 

@@ -5,7 +5,10 @@
   effective_from / effective_to / jurisdiction / authority_level / binding_status /
   source / verification_status / text / admissible / admissible_reason / requirement_key /
   conflict_reason
-- 低于强制底线的选项：admissible=false + admissible_reason="lower_than_mandatory_floor"（不可选）
+- 选项可采性（P3.1 收紧）：非 floor 选项**只有能证明等于/高于 floor 才 admissible=true**；
+  低于强制底线 → admissible=false + reason="lower_than_mandatory_floor"；
+  无法比较（strictness 缺失 / 方向单位条件不同 / 定性 required_components 不可比）→
+  admissible=false + reason="unverifiable_against_mandatory_floor"（不可选）；floor 本身始终 admissible
 - 决策日志：data/runtime/decisions/<tenant_id>/<YYYY-MM-DD>.jsonl（.gitignore，不进 Git）
   {decision_id, ts, tenant_id, trace_id, query, gate, conflict_options[], chosen_option_id,
    chosen_by, reason, citations[], latency_ms}
@@ -41,6 +44,32 @@ def _is_floor(c):
     return c.get("authority_level") == MANDATORY and c.get("tenant_id", PLATFORM) == PLATFORM
 
 
+def _admissible_against_floor(c, floor):
+    """P3.1：非 floor 选项必须在能与 floor 比较时**证明**等于/高于 floor 才可采。
+
+    无法比较（strictness 缺失 / 方向单位条件不同 / 定性 required_components 不可比）→
+    (False, "unverifiable_against_mandatory_floor")，不可默认放行。
+    """
+    for f in floor:
+        if f.get("required_components"):
+            c_req = c.get("required_components")
+            if not c_req:
+                return False, "unverifiable_against_mandatory_floor"
+            missing = [x for x in f["required_components"] if x not in c_req]
+            if missing:
+                return False, "lower_than_mandatory_floor"
+            continue
+        sc, sf = strictness_of(c), strictness_of(f)
+        if sc is None or sf is None:
+            return False, "unverifiable_against_mandatory_floor"
+        cmp = cmp_strictness(sc, sf)
+        if cmp == "b_stricter":
+            return False, "lower_than_mandatory_floor"
+        if cmp not in ("a_stricter", "equal"):
+            return False, "unverifiable_against_mandatory_floor"
+    return True, ""
+
+
 def build_options(conflicts):
     """conflicts: [{requirement_key, reason, candidates:[chunk...], floor:[chunk...]}] → options[]"""
     options = []
@@ -55,10 +84,7 @@ def build_options(conflicts):
             n += 1
             admissible, adm_reason = True, ""
             if floor and not _is_floor(c):
-                sc, sf = strictness_of(c), strictness_of(floor[0])
-                if sc is not None and sf is not None:
-                    if cmp_strictness(sc, sf) == "b_stricter":
-                        admissible, adm_reason = False, "lower_than_mandatory_floor"
+                admissible, adm_reason = _admissible_against_floor(c, floor)
             options.append({
                 "option_id": "OPT-%d" % n,
                 "requirement_key": key,
@@ -119,20 +145,58 @@ def append_decision(tenant_id, record, date=None):
     return p
 
 
+def compose_choice_answer(option, chosen_by=None, reason=None):
+    """确定性模板：由选项生成最终结论（不调用外部 LLM）。"""
+    clause_no = option.get("clause_no") or ""
+    doc_title = option.get("doc_title") or option.get("doc_id") or ""
+    doc = "%s-%s" % (option.get("doc_id"), option.get("doc_version") or option.get("version") or "")
+    if str(clause_no).startswith("公告"):
+        ref = "《%s》%s" % (doc_title, clause_no)
+    else:
+        ref = "《%s》第 %s 条" % (doc_title, clause_no)
+    ans = "【客户选择 %s】依据%s（%s）：%s" % (
+        option.get("option_id"), ref, doc, option.get("text", ""))
+    if chosen_by:
+        ans += "（选择人：%s" % chosen_by
+        if reason:
+            ans += "；理由：%s" % reason
+        ans += "）"
+    return ans
+
+
+def _clause_from_option(opt):
+    return {
+        "chunk_id": opt.get("ref") or opt.get("chunk_id"),
+        "clause_no": opt.get("clause_no"),
+        "doc": "%s-%s" % (opt.get("doc_id"), opt.get("doc_version") or opt.get("version") or ""),
+        "doc_title": opt.get("doc_title"),
+        "text": opt.get("text", ""),
+    }
+
+
 def find_previous_choice(tenant_id, query):
-    """同一租户同一 query 的最近一次已选择记录。"""
+    """同一租户同一 query 的最近一次已选择记录（含已选结论/引用）。"""
     prev = None
     for rec in _iter_records(tenant_id):
         if rec.get("query") == query and rec.get("chosen_option_id"):
             prev = rec
     if not prev:
         return None
+    opt = prev.get("chosen_option") or {}
+    answer = prev.get("answer") or (compose_choice_answer(
+        opt, prev.get("chosen_by"), prev.get("reason")) if opt else None)
+    citations = prev.get("citations") if prev.get("resolved") else (
+        [opt.get("ref")] if opt.get("ref") else [])
     return {
         "decision_id": prev.get("decision_id"),
         "chosen_option_id": prev.get("chosen_option_id"),
         "chosen_by": prev.get("chosen_by"),
         "reason": prev.get("reason"),
         "chosen_at": prev.get("chosen_at"),
+        "chosen_option": opt or None,
+        "answer": answer,
+        "citations": list(citations or []),
+        "resolved": bool(prev.get("resolved")),
     }
 
 
@@ -200,3 +264,51 @@ def record_choice(tenant_id, decision_id, option_id, chosen_by, reason="", date=
     updated.pop("previous_choice", None)
     append_decision(tenant_id, updated, date=date)
     return updated
+
+
+def resolve_decision(tenant_id, decision_id, option_id, chosen_by, reason=""):
+    """P3.1：客户选择 + 生成最终结论（answer + citations + chosen_option/decision_id，保留提醒）。
+
+    - 校验 admissible（record_choice 拒绝不可选/未知选项）
+    - 确定性模板，不调用外部 LLM（llm_used=False）
+    - 追加 resolved 记录到 JSONL，可按 decision_id 回放
+    """
+    rec = record_choice(tenant_id, decision_id, option_id, chosen_by, reason=reason)
+    opt = rec["chosen_option"]
+    clause = _clause_from_option(opt)
+    answer = compose_choice_answer(opt, chosen_by, reason)
+    reminders = [{"code": "client_choice_applied",
+                  "note": "已按客户选择生成最终结论（P3.1 resolve；不调用外部 LLM）"}]
+    for other in rec.get("conflict_options") or []:
+        if other.get("option_id") == option_id:
+            continue
+        reminders.append({
+            "option_id": other.get("option_id"),
+            "ref": other.get("ref"),
+            "relation": "alternative",
+            "admissible": other.get("admissible"),
+            "admissible_reason": other.get("admissible_reason", ""),
+            "note": ("其他并列选项（未被选择）" if other.get("admissible")
+                     else "其他并列选项（不可采用：%s）" % (other.get("admissible_reason") or "inadmissible")),
+        })
+    resolved = dict(rec)
+    resolved.update({
+        "resolved": True,
+        "intent": rec.get("intent", "I1"),
+        "confidence": "high",
+        "gate": "answer",
+        "answer": answer,
+        "clauses": [clause],
+        "citations": [clause["chunk_id"]],
+        "reminders": reminders,
+        "chosen_option": opt,
+        "chosen_option_id": option_id,
+        "decision_id": decision_id,
+        "tenant_id": tenant_id,
+        "determinacy": "客户选择（resolve_decision 模板；不调用外部 LLM）",
+        "llm_used": False,
+        "llm_fallback": None,
+        "resolved_at": _now(),
+    })
+    append_decision(tenant_id, resolved)
+    return resolved
