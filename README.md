@@ -1,27 +1,47 @@
 # 工程资料合规问答 Agent
 
 > 给资料员和项目技术员用的合规问答助手：把规范和合同条文变成**可查、可判、可追溯**的答案。
-> 知识库：GB 50300-2013《建筑工程施工质量验收统一标准》+ GF-2017-0201《建设工程施工合同（示范文本）》+ 施工组织设计（脱敏样例）
+> 知识库：GB 50300-2013《建筑工程施工质量验收统一标准》+ GB 55032-2022《建筑与市政工程施工质量控制通用规范》+ GF-2017-0201《建设工程施工合同（示范文本）》（Day 4）+ 施工组织设计（脱敏样例，Day 4–5）
 > 技术栈：Python / BM25 + 字符 n-gram 混合检索 / FastAPI / LLM（仅做语言层）
 
 ---
 
 ## 当前状态
 
-**Day 0 已完成**（2026-12-14）：语料落地 + 解析可行性验证 + 21 条评估集 + 判定标准
+**Day 0 已完成（v0.2，2026-12-14）**：语料落地 + 解析可行性验证 + 22 条评估集 + 判定标准
 
 | 产物 | 位置 | 说明 |
 |---|---|---|
-| 解析器 v0 | `src/ingest/parse_gb50300.py` | 条文级切块，52/52 条无缺号；含 OCR 文本修正、表格剥离、公告抽取 |
-| 条文块 | `data/parsed/GB50300-2013.clauses.jsonl` | 92 条（正文 52 / 说明 35 / 附录 4 / 公告 1） |
-| 剥离的表格 | `data/parsed/tables/3.0.9.table.raw.txt` | 表 3.0.9 已从 3.0.9 条文正文剥离，`table_status=raw_needs_rebuild`（**未重建前不得引用数值**） |
-| 解析报告 | `data/parsed/GB50300-2013.parse_report.json` | 命中率、OCR 修复、表格剥离、待人工项 |
-| 语料登记 | `data/raw/SOURCE.md` | 来源 / URL / SHA-256 / 已知质量问题 / 合规声明 |
-| 评估集 v0 | `eval/cases_v0.json` | 21 条，4 类，含 9 条"应拒答"题 |
+| 解析器 · GB 50300 | `src/ingest/parse_gb50300.py` | 条文级切块，52/52 条无缺号；OCR 文本修正；表格剥离；公告抽取 |
+| 解析器 · GB 55032 | `src/ingest/parse_gb55032.py` | 68 条正文 + 1 条公告；全文强制 |
+| 条文块 · GB 50300 | `data/parsed/GB50300-2013.clauses.jsonl` | 92 条（正文 52 / 说明 35 / 附录 4 / 公告 1） |
+| 条文块 · GB 55032 | `data/parsed/GB55032-2022.clauses.jsonl` | 69 条（正文 68 / 公告 1） |
+| 剥离的表格 | `data/parsed/tables/3.0.9.table.raw.txt` | 表 3.0.9 已从 3.0.9 条文正文剥离；重建草稿 `3.0.9.json` 的 `verified=false`（**未核对前不得引用数值**） |
+| 解析报告 | `data/parsed/*.parse_report.json` | 命中率、OCR 修复、表格剥离、强条口径 |
+| 语料登记 | `data/raw/SOURCE.md` | 来源 / URL / SHA-256 / **标准状态最后核验日期** / 强条效力依据 / 合规声明 |
+| 评估集 v0.2 | `eval/cases_v0.json` | 22 条，4 类，含 9 条"应拒答"题 |
 | 判定标准 | `docs/what_is_correct.md` | 6 项检查 + 3 条红线 |
 | Day 0 报告 | `docs/day0_report.md` | 数字、清洗规则、待办 |
 
-**下一步**：S-1 —— 建 BM25 索引 + 跑 21 条基线（见 `docs/day0_report.md` §六）
+### ⚠️ 强条口径（P0-0 更正，2026-12-14）
+
+**GB 50300-2013 的 5.0.8、6.0.6 条已不是现行强制性条文。**
+住建部公告 2022 年第 117 号（发布 GB 55032-2022，2023-03-01 实施）废止了它们的强制性效力。
+- 现行强制性要求 → **GB 55032-2022**（强制性工程建设规范，**全文强制**）
+- GB 50300-2013 的 5.0.8 / 6.0.6 → `clause_type=recommended`，带 `mandatory_history{status=abolished, effective_to=2023-03-01, superseded_by=GB55032-2022}`
+
+### S-1 基线结果（BM25 单路，无生成层）
+
+| 指标 | 值 |
+|---|---|
+| 索引条数 | 124（GB50300 正文 52 + 附录 4；GB55032 正文 68） |
+| 条文命中率@8 | **12/13 = 92.3%** |
+| 首条命中率 | 8/13 = 61.5% |
+| 失败 1 条 | C3-02（跨文档 + 强条废止，需双路检索） |
+
+详见 `eval/day1_baseline.md`
+
+**下一步**：S-2 —— 引用三校验 + 结构化生成（Day 3）
 
 ---
 
@@ -35,18 +55,24 @@ engineering-compliance-agent/
 │  └─ day0_report.md            # Day 0 解析报告
 ├─ data/
 │  ├─ raw/
-│  │  ├─ SOURCE.md              # 来源登记 + OCR 错字清单
-│  │  └─ GB50300-2013-shanghai.pdf
+│  │  ├─ SOURCE.md              # 来源登记 + 效力状态总表 + OCR 错字清单
+│  │  ├─ GB50300-2013-shanghai.pdf
+│  │  └─ GB55032-2022.pdf
 │  └─ parsed/
 │     ├─ GB50300-2013.raw.txt
 │     ├─ GB50300-2013.clauses.jsonl       # 92 条：正文 52 / 说明 35 / 附录 4 / 公告 1
 │     ├─ GB50300-2013.parse_report.json
+│     ├─ GB55032-2022.chapters.json       # 建标库章节 HTML 抽取结果
+│     ├─ GB55032-2022.clauses.jsonl       # 69 条：正文 68 / 公告 1
+│     ├─ GB55032-2022.parse_report.json
 │     └─ tables/
-│        └─ 3.0.9.table.raw.txt           # 从 3.0.9 正文剥离的表格原文（待重建）
+│        ├─ 3.0.9.table.raw.txt           # 从 3.0.9 正文剥离的表格原文
+│        └─ 3.0.9.json                    # 重建草稿（verified=false）
 ├─ eval/
-│  └─ cases_v0.json             # 21 条评估集
+│  └─ cases_v0.json             # 22 条评估集
 ├─ src/ingest/
-│  └─ parse_gb50300.py          # 条文级解析器
+│  ├─ parse_gb50300.py
+│  └─ parse_gb55032.py
 ├─ tests/
 └─ tools/
 ```
@@ -54,11 +80,16 @@ engineering-compliance-agent/
 ## 怎么跑
 
 ```bash
-# 1) PDF → 文本（依赖 poppler 的 pdftotext）
+# GB 50300-2013（PDF 有文字层）
 pdftotext -enc UTF-8 -layout data/raw/GB50300-2013-shanghai.pdf data/parsed/GB50300-2013.raw.txt
-
-# 2) 文本 → 条文块 + 报告
 python src/ingest/parse_gb50300.py
+
+# GB 55032-2022（官方 PDF 图片版，先抓建标库章节 HTML）
+python tools/fetch_gb55032.py
+python src/ingest/parse_gb55032.py
+
+# 测试
+python -m unittest discover -s tests -v
 ```
 
 ## 边界（明确不做）
@@ -74,10 +105,10 @@ python src/ingest/parse_gb50300.py
 ## 设计要点（可对外讲的三句）
 
 1. **条文级原子切块**——引用必须精确到条文号，定长切块做不到
-2. **版本在检索前硬过滤**——版本错误在答案里看不出来（数字都很合理）
+2. **版本与效力在检索前硬过滤**——版本错误、强条废止在答案里看不出来（数字都很合理）
 3. **条款优先级由代码裁决，不由模型判断**——模型会给听起来合理的错误结论
 
 ## 合规声明
 
 标准全文受版权保护。本仓库仅本地存放原文用于学习与个人项目，不随代码公开分发。
-若公开仓库：`data/raw/` 与 `*.raw.txt` 应加入 `.gitignore`，只保留条文索引与少量示例。
+若公开仓库：`data/raw/`、`*.raw.txt`、`*.chapters.json` 应加入 `.gitignore`，只保留条文索引与少量示例。

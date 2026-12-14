@@ -20,10 +20,19 @@
     "第5章 建筑工程质量验收": 8,
     "第6章 建筑工程质量验收的程序和组织": 6
   },
-  "mandatory": [
+  "mandatory_current": [],
+  "mandatory_historical": [
     "5.0.8",
     "6.0.6"
   ],
+  "mandatory_abolished_from": "2023-03-01",
+  "superseded_by": "GB55032-2022",
+  "superseding_announcement": "住建部公告2022年第117号",
+  "authority_level": "national_standard",
+  "status": "in_force",
+  "effective_from": "2014-06-01",
+  "effective_to": null,
+  "status_verified_at": "2026-12-14",
   "ocr_fixed_count": 20,
   "ocr_fixed_ids": [
     "1.0.2",

@@ -45,15 +45,41 @@ class TestParseGB50300(unittest.TestCase):
     def test_no_missing_clause_numbers(self):
         self.assertEqual(self.report["gaps"], {})
 
-    def test_mandatory_clauses(self):
-        self.assertEqual(self.report["mandatory"], ["5.0.8", "6.0.6"])
-        self.assertEqual({c["clause_no"] for c in self.body if c["clause_type"] == "mandatory"},
-                         {"5.0.8", "6.0.6"})
+    def test_no_current_mandatory_clause(self):
+        """P0-0：5.0.8/6.0.6 的强制性已被 GB 55032-2022 废止，GB 50300 没有现行强条。"""
+        self.assertEqual(self.report["mandatory_current"], [])
+        self.assertEqual({c["clause_no"] for c in self.body if c["clause_type"] == "mandatory"}, set())
 
-    def test_no_explanation_marked_mandatory(self):
-        for c in self.all:
-            if c["is_explanation"]:
-                self.assertEqual(c["clause_type"], "recommended", c["clause_no"])
+    def test_historical_mandatory_abolished(self):
+        self.assertEqual(self.report["mandatory_historical"], ["5.0.8", "6.0.6"])
+        self.assertEqual(self.report["mandatory_abolished_from"], "2023-03-01")
+        self.assertEqual(self.report["superseded_by"], "GB55032-2022")
+        self.assertEqual(self.report["superseding_announcement"], "住建部公告2022年第117号")
+        for no in ("5.0.8", "6.0.6"):
+            c = next(x for x in self.body if x["clause_no"] == no)
+            h = c.get("mandatory_history")
+            self.assertTrue(h and h["was_mandatory"], no)
+            self.assertEqual(h["status"], "abolished")
+            self.assertEqual(h["effective_to"], "2023-03-01")
+            self.assertEqual(h["superseded_by"], "GB55032-2022")
+            self.assertEqual(h["announcement"], "住建部公告2022年第117号")
+
+    def test_lifecycle_fields_on_all_body_clauses(self):
+        for c in self.body:
+            self.assertEqual(c["authority_level"], "national_standard", c["chunk_id"])
+            self.assertEqual(c["status"], "in_force", c["chunk_id"])
+            self.assertEqual(c["effective_from"], "2014-06-01", c["chunk_id"])
+            self.assertIsNone(c["effective_to"], c["chunk_id"])
+
+    def test_all_gb50300_clauses_are_recommended(self):
+        for c in self.body + [x for x in self.all if x["is_explanation"]]:
+            self.assertEqual(c["clause_type"], "recommended", c["chunk_id"])
+
+    def test_announcement_193_is_partially_superseded(self):
+        fm = next(c for c in self.all if c.get("is_front_matter"))
+        self.assertEqual(fm["status"], "partially_superseded")
+        self.assertEqual(fm["superseded_by"], "公告2022年第117号")
+        self.assertEqual(fm["effective_to"], "2023-03-01")
 
     def test_chunk_ids_unique(self):
         ids = [c["chunk_id"] for c in self.all]

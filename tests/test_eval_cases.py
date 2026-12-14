@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""评估集一致性测试：题面、期望、门控、gold 必须自洽。
+"""评估集一致性测试（v0.2，双文档：GB50300-2013 + GB55032-2022）。
 跑： python -m unittest discover -s tests -v
 """
 import json
@@ -9,19 +9,23 @@ from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CASES = ROOT / "eval" / "cases_v0.json"
-CLAUSES = ROOT / "data" / "parsed" / "GB50300-2013.clauses.jsonl"
+CLAUSE_FILES = [
+    ROOT / "data" / "parsed" / "GB50300-2013.clauses.jsonl",
+    ROOT / "data" / "parsed" / "GB55032-2022.clauses.jsonl",
+]
 
 
 def load_cases():
     return json.loads(CASES.read_text(encoding="utf-8"))
 
 
-def load_clause_nos():
-    nos = set()
-    for line in CLAUSES.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            nos.add(json.loads(line)["clause_no"])
-    return nos
+def load_chunk_ids():
+    ids = set()
+    for f in CLAUSE_FILES:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                ids.add(json.loads(line)["chunk_id"])
+    return ids
 
 
 class TestEvalCases(unittest.TestCase):
@@ -29,11 +33,11 @@ class TestEvalCases(unittest.TestCase):
     def setUpClass(cls):
         cls.data = load_cases()
         cls.cases = cls.data["cases"]
-        cls.clause_nos = load_clause_nos()
+        cls.chunk_ids = load_chunk_ids()
 
     def test_case_total(self):
-        self.assertEqual(len(self.cases), 21)
-        self.assertEqual(self.data["total"], 21)
+        self.assertEqual(len(self.cases), 22)
+        self.assertEqual(self.data["total"], 22)
 
     def test_ids_unique(self):
         ids = [c["id"] for c in self.cases]
@@ -41,7 +45,7 @@ class TestEvalCases(unittest.TestCase):
 
     def test_category_distribution(self):
         self.assertEqual(Counter(c["category"] for c in self.cases),
-                         Counter({"C1": 6, "C2": 4, "C3": 4, "C4": 7}))
+                         Counter({"C1": 6, "C2": 4, "C3": 5, "C4": 7}))
 
     def test_should_refuse_matches_gate(self):
         for c in self.cases:
@@ -60,23 +64,28 @@ class TestEvalCases(unittest.TestCase):
             self.assertTrue(c.get("query", "").strip(), c["id"])
             self.assertTrue(c.get("gold", "").strip(), c["id"])
 
-    def test_expect_clause_exists_in_corpus(self):
-        for c in self.cases:
-            for no in c.get("expect_clause", []):
-                self.assertIn(no, self.clause_nos, f"{c['id']} -> {no}")
-
-    def test_gold_clauses_match_expect(self):
+    def test_gold_clauses_resolvable(self):
         for c in self.cases:
             expect = c.get("expect_clause", []) + c.get("expect_support_clause", [])
-            self.assertEqual([g["clause_no"] for g in c["gold_clauses"]], expect, c["id"])
+            self.assertEqual(len(c["gold_clauses"]), len(expect), c["id"])
             for g in c["gold_clauses"]:
-                self.assertTrue(g["text"].strip(), f"{c['id']} gold_clause 文本为空")
+                self.assertIn(g["chunk_id"], self.chunk_ids, f"{c['id']} -> {g['chunk_id']}")
+                self.assertTrue(g["text"].strip(), f"{c['id']} -> {g['chunk_id']} 文本为空")
 
-    def test_mandatory_query_has_meta_route(self):
-        """『哪些是强制性条文』必须标元数据路由，否则 BM25 必漏。"""
+    def test_c3_02_reflects_abolition(self):
+        """C3-02 必须体现：5.0.8/6.0.6 的强条效力已被 GB 55032-2022 废止。"""
         c = next(x for x in self.cases if x["id"] == "C3-02")
-        self.assertEqual(c.get("retrieval_hint"), "meta:clause_type=mandatory")
-        self.assertIn("公告193号", c.get("expect_support_clause", []))
+        self.assertIn("废止", c["gold"])
+        self.assertIn("55032", c["gold"])
+        self.assertIn("2023-03-01", c["gold"])
+        self.assertEqual(c["retrieval_hint"], "meta:authority_level=mandatory_engineering_code")
+        self.assertIn("公告117号", c["expect_support_clause"])
+
+    def test_c3_05_requires_new_code(self):
+        c = next(x for x in self.cases if x["id"] == "C3-05")
+        self.assertIn("GB 55032-2022", c["gold"])
+        self.assertIn("全文强制", c["gold"])
+        self.assertEqual(c["expect_clause"], ["1.0.2"])
 
     def test_c2_04_expects_only_appendix_b(self):
         """C2-04 问的是建筑工程划分，只应期望 4.0.6（附录 B）。"""

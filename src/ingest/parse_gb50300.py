@@ -29,7 +29,18 @@ DOC_ID = "GB50300"
 DOC_VERSION = "2013"
 DOC_TITLE = "建筑工程施工质量验收统一标准"
 SOURCE = "上海市住房和城乡建设管理委员会公开 PDF（文字层），https://zjw.sh.gov.cn"
-MANDATORY = {"5.0.8", "6.0.6"}          # 住建部公告第 193 号
+EFFECTIVE_FROM = "2014-06-01"
+EFFECTIVE_TO = None
+AUTHORITY_LEVEL = "national_standard"
+STATUS = "in_force"
+
+# 历史强制性条文：2013 年住建部公告第 193 号定为强制性条文；
+# 自 2023-03-01 起该强制性被 GB 55032-2022 废止（住建部公告 2022 年第 117 号），
+# 这两条现为推荐性条文，不得再称"现行强制性条文"。
+HISTORICAL_MANDATORY = {"5.0.8", "6.0.6"}
+MANDATORY_ABOLISHED_FROM = "2023-03-01"
+SUPERSEDED_BY = "GB55032-2022"
+SUPERSEDING_ANNOUNCEMENT = "住建部公告2022年第117号"
 CHAPTER_TITLES = {
     "1": "总则",
     "2": "术语",
@@ -160,6 +171,12 @@ def extract_announcement(raw):
         "hierarchy": ["住建部公告第 193 号"],
         "clause_no": "公告193号",
         "clause_type": "announcement",
+        "authority_level": "announcement",
+        "status": "partially_superseded",
+        "effective_from": "2013-11-01",
+        "effective_to": MANDATORY_ABOLISHED_FROM,
+        "superseded_by": "公告2022年第117号",
+        "superseded_scope": "第5.0.8、6.0.6条的强制性条文效力（自2023-03-01起废止）",
         "is_appendix": False,
         "is_explanation": False,
         "is_front_matter": True,
@@ -211,14 +228,19 @@ def parse():
         seen[key] = True
         cid = f"{DOC_ID}-{DOC_VERSION}{'-exp' if in_explanation else ''}#{no}"
         apx_flag = bool(appendix) and not in_explanation
-        return {
+        hist = (no in HISTORICAL_MANDATORY) and not in_explanation
+        rec = {
             "chunk_id": cid,
             "doc_id": DOC_ID,
             "doc_version": DOC_VERSION,
             "doc_title": DOC_TITLE,
             "hierarchy": [appendix_title if (apx_flag and appendix_title) else (chapter or "")],
             "clause_no": no,
-            "clause_type": "mandatory" if (no in MANDATORY and not in_explanation) else "recommended",
+            "clause_type": "recommended",
+            "authority_level": AUTHORITY_LEVEL,
+            "status": STATUS,
+            "effective_from": EFFECTIVE_FROM,
+            "effective_to": EFFECTIVE_TO,
             "is_appendix": apx_flag,
             "is_explanation": in_explanation,
             "source": SOURCE,
@@ -226,6 +248,17 @@ def parse():
             "table_lines": [],
             "_in_table": False,
         }
+        if hist:
+            rec["mandatory_history"] = {
+                "was_mandatory": True,
+                "basis": "住建部公告第193号",
+                "effective_from": EFFECTIVE_FROM,
+                "effective_to": MANDATORY_ABOLISHED_FROM,
+                "status": "abolished",
+                "superseded_by": SUPERSEDED_BY,
+                "announcement": SUPERSEDING_ANNOUNCEMENT,
+            }
+        return rec
 
     for page in pages:
         lines = clean_page_lines(page)
@@ -371,7 +404,16 @@ def main():
         "tables_detached": [c["clause_no"] for c in clauses if c.get("has_table")],
         "ocr_text_fixes_applied": True,
         "body_by_chapter": ch_stats,
-        "mandatory": sorted([c["clause_no"] for c in body_clauses if c["clause_type"] == "mandatory"]),
+        "mandatory_current": sorted([c["clause_no"] for c in body_clauses if c["clause_type"] == "mandatory"]),
+        "mandatory_historical": sorted([c["clause_no"] for c in body_clauses if c.get("mandatory_history")]),
+        "mandatory_abolished_from": MANDATORY_ABOLISHED_FROM,
+        "superseded_by": SUPERSEDED_BY,
+        "superseding_announcement": SUPERSEDING_ANNOUNCEMENT,
+        "authority_level": AUTHORITY_LEVEL,
+        "status": STATUS,
+        "effective_from": EFFECTIVE_FROM,
+        "effective_to": EFFECTIVE_TO,
+        "status_verified_at": "2026-12-14",
         "ocr_fixed_count": sum(1 for c in clauses if c.get("ocr_fixed")),
         "ocr_fixed_ids": [c["clause_no"] for c in clauses if c.get("ocr_fixed")],
         "text_len": {"min": min((len(c["text"]) for c in body_clauses), default=0),

@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-12-14",
+  "doc": "GB55032-2022",
+  "clause_total": 69,
+  "body_clause_total": 68,
+  "front_matter_clause_total": 1,
+  "body_by_chapter": {
+    "第1章 总则": 3,
+    "第2章 基本规定": 11,
+    "第3章 施工过程质量控制": 29,
+    "第4章 施工质量验收": 17,
+    "第5章 质量保修与维护": 5,
+    "附录A 建筑工程的分部工程、分项工程划分": 1,
+    "附录B 室外工程的划分": 1,
+    "附录C 市政工程的单位工程、分部工程、分项工程划分": 1
+  },
+  "clause_type": "mandatory (全文强制)",
+  "authority_level": "mandatory_engineering_code",
+  "status": "in_force",
+  "effective_from": "2023-03-01",
+  "status_verified_at": "2026-12-14",
+  "announcement": "住建部公告2022年第117号",
+  "text_len": {
+    "min": 15,
+    "max": 321,
+    "avg": 77.6
+  },
+  "known_issues": [
+    "官方 PDF 为图片版（每页只有『浏览专用』水印），文字来自建标库章节 HTML",
+    "标点混用（，。、. 互换）、条号原样格式混乱（如『1，0。1』），解析时已归一化",
+    "附录A/B/C 仅有条文（表 A.0.1 / B.0.1 / C.0.1 的表体不在文本中）",
+    "需人工校对后再用于正式演示"
+  ]
+}
