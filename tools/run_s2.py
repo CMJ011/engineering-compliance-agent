@@ -120,13 +120,13 @@ def main():
                 "PASS" if set_hit >= 13 else "FAIL"))
     L.append("| **L1 形式检查（6 项全过）** | %d/%d | 22/22 | %s |"
              % (l1_pass, n, "PASS" if l1_pass == n else "FAIL"))
-    L.append("| **语义要点（required_facts）** | %d/%d 条 | 2/2 | %s |"
-             % (sem_pass, len(sem_cases), "PASS" if sem_pass == len(sem_cases) else "FAIL"))
+    L.append("| **语义要点（required_facts）** | %d/%d 条 | %d/%d | %s |"
+             % (sem_pass, len(sem_cases), len(sem_cases), len(sem_cases), "PASS" if sem_pass == len(sem_cases) else "FAIL"))
     L.append("")
     L.append("> L1 六项（what_is_correct.md）：① 门控 ② 条文命中（期望 ⊆ 召回集合）③ 引用越界 "
              "④ 数值一致 ⑤ 拒答正确 ⑥ 条文号真实；③④⑥ 为红线。列 `chk` 按 ①~⑥ 顺序，1=过 0=不过。")
     L.append("> ⚠️ **L1 形式 22/22 ≠ 语义正确率**：形式检查只看结构/引用/数字不编造；"
-             "语义正确性由下面的 required_facts 覆盖（当前只 2 条）。\n")
+             "语义正确性由下面的 required_facts 覆盖（全部 14 条应答题）。\n")
 
     L.append("## 逐条（L1 形式）\n")
     L.append("| id | gate | 期望 | 条数 | 引用条文 | chk①②③④⑤⑥ | L1 | 备注 |")
