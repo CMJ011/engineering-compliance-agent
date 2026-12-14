@@ -172,8 +172,15 @@ def _parse_qualitative_struct(obj, raw, source):
     comps = obj.get("components")
     if not isinstance(comps, dict) or rk not in CANON_COND:
         return _bad("qualitative_unrecognized", raw)
-    inc = [c for c in (comps.get("included") or []) if c in COMPONENT_CATALOG]
-    exc = [c for c in (comps.get("excluded") or []) if c in COMPONENT_CATALOG]
+    inc_raw = comps.get("included", [])
+    exc_raw = comps.get("excluded", [])
+    # 两者都必须是 list；任一组件不在目录内 → 整体拒绝（不静默过滤，避免部分未知映射被当作有效抽取）
+    if not isinstance(inc_raw, list) or not isinstance(exc_raw, list):
+        return _bad("qualitative_unrecognized", raw)
+    if any((not isinstance(c, str)) or c not in COMPONENT_CATALOG for c in inc_raw + exc_raw):
+        return _bad("qualitative_unrecognized", raw)
+    inc = list(dict.fromkeys(inc_raw))
+    exc = list(dict.fromkeys(exc_raw))
     if not inc and not exc:
         return _bad("qualitative_unrecognized", raw)
     return {"ok": True, "kind": "qualitative", "requirement_key": rk,

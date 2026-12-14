@@ -340,17 +340,42 @@ class TestQualitativeRequirement(unittest.TestCase):
 
     def test_llm_unknown_components_rejected(self):
         q = "甲方要求现场这样安排可以吗"
+        # 混合未知+已知：整体拒绝（不得静默保留已知组件）
         reply = json.dumps({
             "requirement_key": "inspection_batch_acceptance",
-            "components": {"included": ["地下室"], "excluded": ["塔吊"]},
+            "components": {"included": ["地下室"], "excluded": ["主控项目"]},
             "executable": True})
         llm = MockLLMClient(reply=reply)
         out, se, ce = Pipeline(llm=llm, use_llm=True).check(q)
         self.assertEqual(se, [])
         self.assertEqual(ce, [])
+        self.assertEqual(out["gate"], "clarify")
         self.assertIsNone(out["executable"])
         self.assertEqual(out["reason"], "qualitative_unrecognized")
         self.assertTrue(out["need_manual_review"])
+        self.assertEqual(out["citations"], [])
+        # 两个都未知同样拒绝
+        reply2 = json.dumps({
+            "requirement_key": "inspection_batch_acceptance",
+            "components": {"included": ["地下室"], "excluded": ["塔吊"]},
+            "executable": True})
+        out2, se2, ce2 = Pipeline(llm=MockLLMClient(reply=reply2), use_llm=True).check(q)
+        self.assertEqual(se2, [])
+        self.assertEqual(ce2, [])
+        self.assertIsNone(out2["executable"])
+        self.assertEqual(out2["reason"], "qualitative_unrecognized")
+        self.assertTrue(out2["need_manual_review"])
+        # included/excluded 不是 list → 整体拒绝
+        reply3 = json.dumps({
+            "requirement_key": "inspection_batch_acceptance",
+            "components": {"included": "主控项目", "excluded": ["主控项目"]},
+            "executable": True})
+        out3, se3, ce3 = Pipeline(llm=MockLLMClient(reply=reply3), use_llm=True).check(q)
+        self.assertEqual(se3, [])
+        self.assertEqual(ce3, [])
+        self.assertIsNone(out3["executable"])
+        self.assertEqual(out3["reason"], "qualitative_unrecognized")
+        self.assertTrue(out3["need_manual_review"])
 
     def test_parse_qualitative_structure(self):
         p = parse_requirement("甲方要求只验收一般项目可以吗")
