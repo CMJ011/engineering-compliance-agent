@@ -227,6 +227,19 @@ python tools/verify_gf2017_samr.py
 python -m unittest discover -s tests -v
 ```
 
+## 本地 Web UI（新增，零依赖）
+
+前端位于 `web/`，只调用现有 `Pipeline` / V2 规则，不新增 Python 依赖，不会启用外部 LLM。
+
+```powershell
+python web/server.py --port 8765 --open
+# 或双击 web\start_ui.bat
+```
+
+打开 `http://127.0.0.1:8765/`。默认演示租户 `demo-acme`；用 `python tools/demo_v2.py` 可重建。
+
+涵盖工作台 / 合规问答 / 要求判断 / 决策日志 / 引用依据；设计说明与 API 见 `web/README.md`。
+
 ## 隐私与脱敏（V2 P4）
 
 | 规则 | 说明 |

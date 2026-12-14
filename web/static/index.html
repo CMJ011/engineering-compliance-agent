@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>基线 · 工程资料合规问答</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="19" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M24 7v34M7 24h34" stroke="currentColor" stroke-width="1"/>
+            <path d="M24 15l7 16h-14l7-16Z" fill="currentColor" opacity=".88"/>
+            <circle cx="24" cy="25" r="2" fill="#143332"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">基线</div>
+          <div class="brand-en">BASELINE</div>
+        </div>
+      </div>
+      <p class="side-tagline">工程资料合规问答<br><span>RULE / RECORD / REVIEW</span></p>
+
+      <nav class="nav" aria-label="主导航">
+        <button class="nav-item" type="button" data-view="dashboard">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>工作台</span><em>01</em>
+        </button>
+        <button class="nav-item" type="button" data-view="ask">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>
+          <span>合规问答</span><em>02</em>
+        </button>
+        <button class="nav-item" type="button" data-view="check">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.7-3.3 7.7-8 9-4.7-1.3-8-4.3-8-9V6l8-3Z"/><path d="M8.5 12l2.3 2.3 4.7-5"/></svg>
+          <span>要求判断</span><em>03</em>
+        </button>
+        <button class="nav-item" type="button" data-view="decisions">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+          <span>决策日志</span><em>04</em>
+        </button>
+      </nav>
+
+      <div class="side-rule"></div>
+
+      <div class="tenant-block">
+        <label class="field-label" for="tenantSelect">资料域</label>
+        <div class="select-wrap">
+          <select id="tenantSelect" aria-label="选择资料域"></select>
+        </div>
+        <p class="tenant-hint" id="tenantHint">加载中…</p>
+      </div>
+
+      <div class="side-privacy" id="sidePrivacy">
+        <span class="privacy-dot"></span>
+        <span>私有内容默认不外发</span>
+      </div>
+
+      <div class="side-meta">
+        <span>V2 · 2026</span>
+        <span id="sideTests">236 TESTS</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <p class="topbar-kicker" id="viewEyebrow">OVERVIEW</p>
+          <h2 id="viewTitle">工作台</h2>
+        </div>
+        <div class="topbar-right">
+          <span class="chip" id="tenantChip">平台基准库</span>
+          <span class="chip privacy-chip" id="privacyChip">私有内容默认不外发</span>
+          <button class="icon-btn" type="button" data-action="refresh" aria-label="刷新数据" title="刷新">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.7"/><path d="M20 4v7h-7"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="workspace no-evidence" id="workspace">
+        <div class="content">
+          <!-- 工作台 -->
+          <section class="view" id="view-dashboard">
+            <div class="hero">
+              <div class="hero-grid" aria-hidden="true"></div>
+              <div class="hero-main">
+                <p class="kicker"><span class="rule"></span>工程资料合规 · 规则引擎</p>
+                <h1>把规范，<br><em>放回它的位置。</em></h1>
+                <p class="hero-lede">从平台强制底线到项目私有文件，先看效力，再看更严；判不了就并列，不替客户猜。</p>
+                <div class="hero-actions">
+                  <button class="btn btn-primary" type="button" data-action="go-ask">
+                    开始提问<span class="arrow">→</span>
+                  </button>
+                  <button class="btn btn-quiet" type="button" data-action="go-check">
+                    判断一条要求
+                  </button>
+                </div>
+              </div>
+              <div class="hero-seal" aria-hidden="true">
+                <span>BASELINE</span>
+                <strong>V2</strong>
+                <span>2026</span>
+              </div>
+              <div class="hero-foot">
+                <span>强制底线不可越过</span>
+                <span>引用可追溯</span>
+                <span>判不了就并列</span>
+              </div>
+            </div>
+
+            <div class="stat-row" id="statRow"></div>
+
+            <div class="dash-grid">
+              <section class="panel quick-panel">
+                <div class="panel-head">
+                  <div>
+                    <p class="kicker">TRY IT</p>
+                    <h3>从一条具体问题开始</h3>
+                  </div>
+                  <span class="panel-note">synthetic / 可复核</span>
+                </div>
+                <div class="quick-prompts" id="quickPrompts"></div>
+              </section>
+
+              <section class="panel boundary-panel">
+                <div class="panel-head">
+                  <div>
+                    <p class="kicker">SCOPE</p>
+                    <h3>已知边界</h3>
+                  </div>
+                  <span class="stamp-mini">诚实口径</span>
+                </div>
+                <p class="boundary-copy" id="boundaryText">平台 576 条中仅 5 条已做结构化标注；未标注事项不会硬判。</p>
+                <ul class="boundary-list">
+                  <li><b>V2-22</b>　平台数值型强制基线尚待逐条补标注</li>
+                  <li><b>B-1/B-24</b>　部分标准正文未逐条官方核验</li>
+                  <li><b>C5</b>　10/10 是独立规则测试，不等于新冲突 UI 覆盖</li>
+                </ul>
+                <button class="text-link" type="button" data-action="go-decisions">查看决策留痕 <span>↗</span></button>
+              </section>
+            </div>
+
+            <div class="dash-grid second">
+              <section class="panel recent-panel">
+                <div class="panel-head">
+                  <div>
+                    <p class="kicker">RECENT DECISIONS</p>
+                    <h3>最近冲突决策</h3>
+                  </div>
+                  <button class="text-link" type="button" data-action="go-decisions">全部记录</button>
+                </div>
+                <div id="recentDecisions"></div>
+              </section>
+
+              <section class="panel principle-panel">
+                <div class="panel-head">
+                  <div>
+                    <p class="kicker">ORDER OF REVIEW</p>
+                    <h3>判定顺序</h3>
+                  </div>
+                </div>
+                <ol class="principle-list">
+                  <li><span>01</span><b>强制底线</b><small>任何项目文件都不得低于</small></li>
+                  <li><span>02</span><b>甲方明确要求</b><small>非强制范围内，按项目要求执行</small></li>
+                  <li><span>03</span><b>更严优先</b><small>无明确要求时，同等适用取更严</small></li>
+                  <li><span>04</span><b>判不了就并列</b><small>不硬答，交给客户选择并留痕</small></li>
+                </ol>
+              </section>
+            </div>
+          </section>
+
+          <!-- 合规问答 -->
+          <section class="view is-hidden" id="view-ask">
+            <div class="view-head">
+              <div>
+                <p class="kicker">ASK THE RECORD</p>
+                <h1>问一条，<em>看清依据。</em></h1>
+                <p class="lede">回答只引用检索到的条文；遇到冲突会停下来并列展示，不给出单一结论。</p>
+              </div>
+              <button class="btn btn-ghost" type="button" data-action="clear-ask">清空对话</button>
+            </div>
+
+            <div class="chat-panel">
+              <div class="chat-scroll" id="chatScroll">
+                <div id="chatMessages" aria-live="polite"></div>
+              </div>
+              <div class="prompt-strip">
+                <span class="prompt-label">可以这样问</span>
+                <div class="suggestion-list" id="askSuggestions"></div>
+              </div>
+              <form class="composer" id="askForm">
+                <label class="sr-only" for="askInput">输入问题</label>
+                <textarea id="askInput" rows="1" maxlength="4000" placeholder="例如：检验批容量 91~150 的最小抽样数量按哪个要求执行"></textarea>
+                <button class="send-btn" type="submit" aria-label="发送问题">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+                </button>
+              </form>
+              <p class="composer-note">Enter 发送 · Shift + Enter 换行　/　默认不调用外部 LLM</p>
+            </div>
+          </section>
+
+          <!-- 要求判断 -->
+          <section class="view is-hidden" id="view-check">
+            <div class="view-head">
+              <div>
+                <p class="kicker">REQUIREMENT CHECK</p>
+                <h1>这条要求，<em>能不能执行？</em></h1>
+                <p class="lede">最低标准只认现行强制性规范；合同没有约定，不等于不能执行，只说明它是额外项目要求。</p>
+              </div>
+            </div>
+
+            <div class="check-layout">
+              <section class="panel check-form-panel">
+                <div class="panel-head">
+                  <div>
+                    <p class="kicker">A — RULE</p>
+                    <h3>输入要求</h3>
+                  </div>
+                  <span class="panel-note">自由文本</span>
+                </div>
+                <form id="checkForm">
+                  <label class="sr-only" for="checkInput">要求文本</label>
+                  <textarea id="checkInput" rows="4" maxlength="4000" placeholder="例如：甲方要求只验收一般项目，可以吗？"></textarea>
+                  <div class="form-actions">
+                    <button class="btn btn-primary" type="submit">判定可执行性 <span class="arrow">→</span></button>
+                    <span class="form-hint">规则判定 · 不调用外部 LLM</span>
+                  </div>
+                </form>
+                <div class="check-examples">
+                  <span class="prompt-label">示例</span>
+                  <div class="suggestion-list" id="checkSuggestions"></div>
+                </div>
+              </section>
+
+              <div id="checkResult" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <!-- 决策日志 -->
+          <section class="view is-hidden" id="view-decisions">
+            <div class="view-head">
+              <div>
+                <p class="kicker">DECISION LOG</p>
+                <h1>每一次选择，<em>都有落款。</em></h1>
+                <p class="lede">冲突未决时不输出单一结论；客户选择后写入本机 JSONL，可按 decision_id 回放。</p>
+              </div>
+              <button class="btn btn-ghost" type="button" data-action="reload-decisions">刷新记录</button>
+            </div>
+            <div id="decisionsList"></div>
+          </section>
+        </div>
+
+        <aside class="evidence" id="evidencePanel" aria-label="引用依据">
+          <div class="evidence-top">
+            <div>
+              <p class="kicker">SOURCES</p>
+              <h3 id="evidenceTitle">引用依据</h3>
+            </div>
+            <span class="evidence-count" id="evidenceCount">0</span>
+          </div>
+          <div class="evidence-list" id="evidenceList">
+            <div class="empty-evidence">
+              <div class="empty-mark">§</div>
+              <p>引用条文会在这里展开。</p>
+              <small>标准号 · 条款 · 发布机关 · 效力层级</small>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div class="toast-stack" id="toastRoot" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
