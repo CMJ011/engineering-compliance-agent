@@ -1,0 +1,287 @@
+{
+  "mode": "live",
+  "use_llm_requested": true,
+  "llm_configured": true,
+  "tenant_id": "demo-acme",
+  "model": "deepseek-flash",
+  "cases": [
+    {
+      "id": "P1",
+      "kind": "platform_qa_exact",
+      "query": "检验批容量是 100 时，最小抽样数量是多少",
+      "gate": "answer",
+      "llm_used": false,
+      "answer_llm_used": false,
+      "model": "deepseek-flash",
+      "llm_roles": [],
+      "fallback": "privacy_blocked_external_llm",
+      "latency_ms": 56.0,
+      "answer_len": 152,
+      "citations_count": 9,
+      "primary_citations": [
+        "Q/ACME-001#4.2",
+        "CR-DEMO-02#5.0"
+      ],
+      "supporting_citations": [
+        "GB50300-2013#D.0.2",
+        "GB50300-2013#2.0.10",
+        "GB50300-2013#2.0.7",
+        "GB50300-2013#2.0.6",
+        "GB50300-2013#3.0.8",
+        "GB55032-2022#4.1.1",
+        "GB50300-2013#5.0.1"
+      ],
+      "answer": "【按甲方明确要求执行】《企业标准（synthetic）》第 4.2 条：检验批容量 91~150 时，最小抽样数量按企业标准 10 件执行。；《甲方现场指示（synthetic）》第 5.0 条：检验批质量按甲方要求验收，主控项目与一般项目验收按甲方意见执行。 其余依据见依据栏。 提醒：相关规范要求更宽",
+      "tool_trace": [
+        {
+          "step": "plan",
+          "mode": "skipped",
+          "llm": false,
+          "reason": "privacy_blocked_external_llm",
+          "action": "pipeline_fallback"
+        },
+        {
+          "step": "tool",
+          "tool": "pipeline_fallback",
+          "mode": "deterministic",
+          "ok": true,
+          "gate": "answer",
+          "citations": 9
+        }
+      ],
+      "schema_errors": [],
+      "check_errors": [],
+      "requirement_executable": null
+    },
+    {
+      "id": "A1",
+      "kind": "platform_qa",
+      "query": "检验批质量验收合格应符合哪些规定",
+      "gate": "answer",
+      "llm_used": false,
+      "answer_llm_used": false,
+      "model": "deepseek-flash",
+      "llm_roles": [],
+      "fallback": "privacy_blocked_external_llm",
+      "latency_ms": 52.0,
+      "answer_len": 140,
+      "citations_count": 10,
+      "primary_citations": [
+        "CR-DEMO-02#5.0",
+        "Q/ACME-001#4.2"
+      ],
+      "supporting_citations": [
+        "GB50300-2013#5.0.2",
+        "GB55032-2022#4.2.4",
+        "GB50300-2013#5.0.1",
+        "GB50300-2013#5.0.3",
+        "GB55032-2022#4.2.5",
+        "GB50300-2013#5.0.4",
+        "GB50300-2013#3.0.7",
+        "GB55032-2022#4.2.6"
+      ],
+      "answer": "【按甲方明确要求执行】《甲方现场指示（synthetic）》第 5.0 条：检验批质量按甲方要求验收，主控项目与一般项目验收按甲方意见执行。；《企业标准（synthetic）》第 4.2 条：检验批容量 91~150 时，最小抽样数量按企业标准 10 件执行。 其余依据见依据栏。",
+      "tool_trace": [
+        {
+          "step": "plan",
+          "mode": "skipped",
+          "llm": false,
+          "reason": "privacy_blocked_external_llm",
+          "action": "pipeline_fallback"
+        },
+        {
+          "step": "tool",
+          "tool": "pipeline_fallback",
+          "mode": "deterministic",
+          "ok": true,
+          "gate": "answer",
+          "citations": 10
+        }
+      ],
+      "schema_errors": [],
+      "check_errors": [],
+      "requirement_executable": null
+    },
+    {
+      "id": "A2",
+      "kind": "platform_qa",
+      "query": "单位工程验收合格应符合哪些规定",
+      "gate": "answer",
+      "llm_used": false,
+      "answer_llm_used": false,
+      "model": "deepseek-flash",
+      "llm_roles": [],
+      "fallback": "privacy_blocked_external_llm",
+      "latency_ms": 52.0,
+      "answer_len": 233,
+      "citations_count": 9,
+      "primary_citations": [
+        "CR-DEMO-02#5.0",
+        "GB50300-2013#5.0.4"
+      ],
+      "supporting_citations": [
+        "GB55032-2022#4.2.6",
+        "GB50300-2013#5.0.2",
+        "GB55032-2022#4.2.4",
+        "GB50300-2013#5.0.3",
+        "GB50300-2013#3.0.7",
+        "GB55032-2022#4.2.5",
+        "GB50300-2013#5.0.1"
+      ],
+      "answer": "【按甲方明确要求执行】《甲方现场指示（synthetic）》第 5.0 条：检验批质量按甲方要求验收，主控项目与一般项目验收按甲方意见执行。；《建筑工程施工质量验收统一标准》第 5.0.4 条：单位工程质量验收合格应符合下列规定： 1 所含分部工程的质量均应验收合格；2 质量控制资料应完整；3 所含分部工程中有关安全、节能、环境保护和主要使用功能的检验资料应完整；4 主要使用功能的抽查结果应符合相关专业验收规范的规定；5 观感质量应符合要求。 其余依据见依据栏。",
+      "tool_trace": [
+        {
+          "step": "plan",
+          "mode": "skipped",
+          "llm": false,
+          "reason": "privacy_blocked_external_llm",
+          "action": "pipeline_fallback"
+        },
+        {
+          "step": "tool",
+          "tool": "pipeline_fallback",
+          "mode": "deterministic",
+          "ok": true,
+          "gate": "answer",
+          "citations": 9
+        }
+      ],
+      "schema_errors": [],
+      "check_errors": [],
+      "requirement_executable": null
+    },
+    {
+      "id": "A3",
+      "kind": "requirement_check",
+      "query": "甲方要求只验收一般项目可以吗",
+      "gate": "answer",
+      "llm_used": false,
+      "answer_llm_used": false,
+      "model": "deepseek-flash",
+      "llm_roles": [],
+      "fallback": "privacy_blocked_external_llm",
+      "latency_ms": 27.0,
+      "answer_len": 100,
+      "citations_count": 1,
+      "primary_citations": [
+        "GB55032-2022#4.2.2"
+      ],
+      "supporting_citations": [],
+      "answer": "不可执行：该要求低于强制规范底线，不能作为合规结论依据。 该要求缺少强制规范必需的组件（主控项目），低于强制规范底线，不可采用；在已提供合同文件中未找到该事项的对应条款；属额外项目要求，建议书面确认。",
+      "tool_trace": [
+        {
+          "step": "plan",
+          "mode": "skipped",
+          "llm": false,
+          "reason": "privacy_blocked_external_llm",
+          "action": "pipeline_fallback"
+        },
+        {
+          "step": "tool",
+          "tool": "pipeline_fallback",
+          "mode": "deterministic",
+          "ok": true,
+          "gate": "answer",
+          "citations": 1
+        }
+      ],
+      "schema_errors": [],
+      "check_errors": [],
+      "requirement_executable": false
+    },
+    {
+      "id": "A4",
+      "kind": "platform_fallback_preserved",
+      "query": "哪些文件必须归档？哪些不用归？",
+      "gate": "answer",
+      "llm_used": false,
+      "answer_llm_used": false,
+      "model": "deepseek-flash",
+      "llm_roles": [],
+      "fallback": "privacy_blocked_external_llm",
+      "latency_ms": 65.0,
+      "answer_len": 159,
+      "citations_count": 8,
+      "primary_citations": [
+        "GB55032-2022#4.1.5"
+      ],
+      "supporting_citations": [
+        "GB55032-2022#1.0.2",
+        "GB55032-2022#2.0.2",
+        "GB55032-2022#4.1.4",
+        "GB50300-2013#2.0.7",
+        "GB55032-2022#4.2.1",
+        "GB55032-2022#3.1.1",
+        "GB55032-2022#3.3.8"
+      ],
+      "answer": "《建筑与市政工程施工质量控制通用规范》第 4.1.5 条：工程资料归档应符合下列规定 1 勘察 设计,施工.监理等单位应将本单位形成的工程文件立卷后向建设单位移交 2，工程竣工验收备案前,建设单位应根据工程类别和当地城建档案管理机构的要求 将全部工程文件收集齐全。整理立卷,向城建档案管理机构移交、 其余依据见依据栏。",
+      "tool_trace": [
+        {
+          "step": "plan",
+          "mode": "skipped",
+          "llm": false,
+          "reason": "privacy_blocked_external_llm",
+          "action": "pipeline_fallback"
+        },
+        {
+          "step": "tool",
+          "tool": "pipeline_fallback",
+          "mode": "deterministic",
+          "ok": true,
+          "gate": "answer",
+          "citations": 8
+        }
+      ],
+      "schema_errors": [],
+      "check_errors": [],
+      "requirement_executable": null
+    },
+    {
+      "id": "A5",
+      "kind": "platform_fallback_preserved",
+      "query": "合同、招投标、图纸会审、设计变更、洽商记录归到哪里？",
+      "gate": "answer",
+      "llm_used": false,
+      "answer_llm_used": false,
+      "model": "deepseek-flash",
+      "llm_roles": [],
+      "fallback": "privacy_blocked_external_llm",
+      "latency_ms": 55.0,
+      "answer_len": 390,
+      "citations_count": 8,
+      "primary_citations": [
+        "GF-2017-0201#通用#1.6.1",
+        "GF-2017-0201#通用#10.2"
+      ],
+      "supporting_citations": [
+        "GF-2017-0201#通用#1.1.1.7",
+        "GF-2017-0201#通用#1.1.1.5",
+        "GF-2017-0201#通用#1.6.3",
+        "GF-2017-0201#通用#1.1.1.4",
+        "GF-2017-0201#通用#1.1.1.1",
+        "GF-2017-0201#协议#七"
+      ],
+      "answer": "《建设工程施工合同（示范文本）》第 1.6.1 条：发包人应按照专用合同条款约定的期限、数量和内容向承包人免费提供图纸，并组织承包人、监理人和设计人进行图纸会审和设计交底。发包人至迟不得晚于第7.3.2项〔开工通知〕载明的开工日期前14天向承包人提供图纸。 因发包人未按合同约定提供图纸导致承包人费用增加和（或）工期延误的，按照第7.5.1项〔因发包人原因导致工期延误〕约定办理。；《建设工程施工合同（示范文本）》第 10.2 条：发包人和监理人均可以提出变更。变更指示均通过监理人发出，监理人发出变更指示前应征得发包人同意。承包人收到经发包人签认的变更指示后，方可实施变更。未经许可，承包人不得擅自对工程的任何部分进行变更。 涉及设计变更的，应由设计人提供变更后的图纸和说明。如变更超过原设计标准或批准的建设规模时，发包人应及时办理规划、设计变更等审批手续。 其余依据见依据栏。",
+      "tool_trace": [
+        {
+          "step": "plan",
+          "mode": "skipped",
+          "llm": false,
+          "reason": "privacy_blocked_external_llm",
+          "action": "pipeline_fallback"
+        },
+        {
+          "step": "tool",
+          "tool": "pipeline_fallback",
+          "mode": "deterministic",
+          "ok": true,
+          "gate": "answer",
+          "citations": 8
+        }
+      ],
+      "schema_errors": [],
+      "check_errors": [],
+      "requirement_executable": null
+    }
+  ]
+}

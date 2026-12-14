@@ -16,6 +16,7 @@ import json
 import mimetypes
 import pathlib
 import re
+import socket
 import sys
 import traceback
 import webbrowser
@@ -26,7 +27,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.generate.llm_client import load_env, use_llm_env  # noqa: E402
+from src.generate.llm_client import (LLMClient, is_local_url, load_env,  # noqa: E402
+                                     use_llm_env)
 from src.agent import Agent, agent_enabled  # noqa: E402
 from src.generate.privacy import allow_external_llm_for_private  # noqa: E402
 from src.retrieval.bm25 import load_corpus, load_support_corpus  # noqa: E402
@@ -131,6 +133,16 @@ def _bootstrap():
         load_env()
     except Exception:  # noqa: BLE001
         pass
+    # V3：Agent / LLM / 隐私状态集中整理（不读取/不返回任何密钥）
+    try:
+        _llm = LLMClient(dotenv=False)
+        _llm_configured = bool(_llm.configured)
+        _llm_model = _llm.model or ""
+        _llm_local = bool(_llm.base_url and is_local_url(_llm.base_url))
+    except Exception:  # noqa: BLE001
+        _llm_configured, _llm_model, _llm_local = False, "", False
+    _agent_on = bool(agent_enabled())
+    _external_allowed = bool(allow_external_llm_for_private())
     platform_support = load_support_corpus(PLATFORM)
     platform_index = load_corpus(PLATFORM)
     annotations = _count_json_list(
@@ -141,12 +153,22 @@ def _bootstrap():
         "app": {
             "name": "基线",
             "subtitle": "工程资料合规问答",
-            "version": "V2",
+            "version": "V3",
             "tests": _tests_count(),
+            # 旧字段保留（兼容）；完整 Agent/LLM 状态见 app.agent
             "privacy": {
-                "private_external_allowed": allow_external_llm_for_private(),
+                "private_external_allowed": _external_allowed,
                 "use_llm": use_llm_env(),
-                "agent_enabled": agent_enabled(),
+                "agent_enabled": _agent_on,
+            },
+            "agent": {
+                "enabled": _agent_on,
+                "llm_configured": _llm_configured,
+                "model": _llm_model,
+                "local_model": _llm_local,
+                "provider": "local" if _llm_local else ("external" if _llm_configured else ""),
+                "external_allowed_for_private": _external_allowed,
+                "use_llm_env": use_llm_env(),
             },
             "boundary": "平台 576 条中仅 5 条已做结构化标注；未标注事项不会硬判。",
         },
@@ -264,6 +286,22 @@ def _api_decision(query):
     return {"ok": True, "result": rec}
 
 
+class SingleBindHTTPServer(ThreadingHTTPServer):
+    """同一端口只允许一个 web/server.py：禁止地址复用，Windows 使用独占绑定。"""
+
+    allow_reuse_address = False
+    allow_reuse_port = False
+    daemon_threads = True
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            try:
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            except OSError:
+                pass
+        super().server_bind()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "BaselineUI/1.0"
 
@@ -375,10 +413,23 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--open", action="store_true", help="启动后打开默认浏览器")
     args = ap.parse_args()
+    if args.port < 1 or args.port > 65535:
+        print("[baseline] 启动失败：端口 %s 非法（需 1~65535）。" % args.port,
+              file=sys.stderr, flush=True)
+        return 2
     load_env()
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    try:
+        server = SingleBindHTTPServer((args.host, args.port), Handler)
+    except (OSError, OverflowError, ValueError) as exc:
+        print(
+            "[baseline] 启动失败：端口 %d 已被占用或无法监听（%s）。"
+            "同一端口只允许一个 web/server.py；请先关闭占用端口的旧服务，"
+            "或改用 --port 指定其他端口。本程序不会自动结束其他进程。 (PORT_IN_USE)"
+            % (args.port, exc),
+            file=sys.stderr, flush=True)
+        return 2
     url = "http://%s:%d/" % (args.host, args.port)
-    print("[baseline] %s" % url)
+    print("[baseline] %s" % url, flush=True)
     if args.open:
         try:
             webbrowser.open(url)
@@ -390,7 +441,8 @@ def main():
         print("\n[baseline] stopped")
     finally:
         server.server_close()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

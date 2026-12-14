@@ -901,4 +901,89 @@ body::before { display: none; }
 .prompt-label, .quick-desc, .input::placeholder, #askInput::placeholder,
 #checkInput::placeholder { color: #333333; }
 
-
+/* ==========================================================================
+   V3 Agent / LLM 状态（最小增量；延续白底黑字高对比，不改现有布局与交互）
+   ========================================================================== */
+.side-agent {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #cccccc;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #222222;
+}
+.side-agent-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.side-agent-row span {
+  color: #444444;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.side-agent-row b {
+  color: #000000;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.side-agent-row.on b { color: #14532d; }
+.side-agent-row.off b { color: #7a2e00; }
+.side-agent-note {
+  margin: 7px 0 0;
+  color: #222222;
+  font-size: 10px;
+  line-height: 1.55;
+}
+.agent-meta {
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+}
+.agent-meta.is-on { color: #14532d; font-weight: 600; }
+.agent-meta.is-off { color: #7a2e00; font-weight: 600; }
+.agent-privacy-note {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border: 1px solid #7a2e00;
+  border-left: 3px solid #7a2e00;
+  background: #ffffff;
+  color: #111111;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.agent-privacy-note b {
+  display: block;
+  margin-bottom: 3px;
+  color: #7a2e00;
+}
+.agent-steps {
+  margin-top: 12px;
+  border-top: 1px solid #cccccc;
+  padding-top: 8px;
+}
+.agent-steps summary {
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: #333333;
+}
+.agent-steps summary:hover { color: #000000; }
+.agent-step-list {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: #222222;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.75;
+}
+.agent-step-list li { margin-bottom: 3px; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .side-agent { grid-column: 1 / -1; margin-top: 12px; padding-top: 0; border-top: 0; }
+}

@@ -1,0 +1,45 @@
+{
+  "demoSide": {
+    "agent": "ON",
+    "llm": "deepseek-flash（外部）",
+    "domain": "demo-acme（私有租户）",
+    "limit": "私有内容未外发：外部 LLM 已按 P4 阻止，将回退规则。切到平台基准库或使用本地模型即可看到 LLM 参与。",
+    "privacyChip": "私有内容未外发",
+    "sidePrivacy": "私有内容未外发（外部 LLM 已阻止）",
+    "composerNote": "Enter 发送 · Shift + Enter 换行　/　Agent: ON · LLM 主链路（deepseek-flash）　/　当前私有资料域：LLM 调用将被隐私阻止",
+    "checkHint": "Agent: ON · 规则判定 + LLM（deepseek-flash） · 私有资料域将回退规则",
+    "tenant": "demo-acme"
+  },
+  "demoAssistant": {
+    "loading": false,
+    "fullMeta": "基线 ·\n规则回退 · privacy_blocked_external_llm\n已形成回答",
+    "meta": "规则回退 · privacy_blocked_external_llm",
+    "privacyNote": "私有内容未外发当前资料域为私有租户，外部 LLM 已被 P4 隐私策略阻止，已回退规则回答（不会假装调用了 LLM）。切到“平台基准库”或使用本地模型即可看到 LLM 参与。",
+    "stepsSummary": "查看 Agent 步骤（2）",
+    "stepsText": "plan · 跳过 · action=pipeline_fallbacktool · pipeline_fallback · gate=answer · 引用 9 · 成功",
+    "answer": "【按甲方明确要求执行】《企业标准（synthetic）》第 4.2 条：检验批容量 91~150 时，最小抽样数量按企业标准 10 件执行。；《甲方现场指示（synthetic）》第 5.0 条：检验批质量按甲方要求验收，主控项目与一般项目验收按甲方意见执行。 其余依据见依据栏。 提醒：相关规范要求更宽",
+    "citations": 9
+  },
+  "platformSide": {
+    "agent": "ON",
+    "llm": "deepseek-flash（外部）",
+    "domain": "平台基准库（公开）",
+    "limit": "平台公开内容可经 Agent 主链路调用 LLM；私有资料域仍受 P4 限制。",
+    "privacyChip": "私有内容默认不外发",
+    "sidePrivacy": "私有内容默认不外发",
+    "composerNote": "Enter 发送 · Shift + Enter 换行　/　Agent: ON · LLM 主链路（deepseek-flash）",
+    "checkHint": "Agent: ON · 规则判定 + LLM（deepseek-flash）",
+    "tenant": "platform"
+  },
+  "platformAssistant": {
+    "loading": false,
+    "fullMeta": "基线 ·\nLLM · deepseek-flash · planner · 回答未由 LLM 合成 · 回退 tool_gate_clarify\n要求判断",
+    "meta": "LLM · deepseek-flash · planner · 回答未由 LLM 合成 · 回退 tool_gate_clarify",
+    "privacyNote": null,
+    "stepsSummary": "查看 Agent 步骤（3）",
+    "stepsText": "plan · LLM Planner · action=check_requirement · intent=requirement_check · 子问题 1 · 3160 ms · 成功tool · check_requirement · gate=clarify · 引用 0 · 18 ms · 成功synthesizer · tool_gate_clarify · 跳过",
+    "answer": "无法判定：未能从要求中提取结构化信息（缺少事项 / 方向 / 数值 / 单位 / 条件）。",
+    "citations": 0
+  },
+  "platformStepsOpened": "<details class=\"agent-steps\" open=\"\"><summary>查看 Agent 步骤（3）</summary><ol class=\"agent-step-list\"><li class=\"agent-step\">plan · LLM Planner · action=check_requirement · intent=requirement_check · 子问题 1 · 3160 ms · 成功</li><li class=\"agent-step\">tool · check_requirement · gate=clarify · 引用 0 · 18 ms · 成功</li><li class=\"agent-step\">synthesizer · tool_gate_clarify · 跳过</li></ol></details>"
+}

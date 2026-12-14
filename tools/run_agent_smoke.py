@@ -18,6 +18,8 @@ from src.generate.llm_client import LLMClient, load_env  # noqa: E402
 from src.v2.search import clear_cache  # noqa: E402
 
 CASES = [
+    {"id": "P1", "kind": "platform_qa_exact",
+     "query": "检验批容量是 100 时，最小抽样数量是多少"},
     {"id": "A1", "kind": "platform_qa",
      "query": "检验批质量验收合格应符合哪些规定"},
     {"id": "A2", "kind": "platform_qa",
@@ -83,7 +85,10 @@ def main():
         "model": model,
         "cases": rows,
     }
-    OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    out_json = OUT_JSON if str(pathlib.Path(args.out).resolve()) == str(OUT_MD.resolve()) \
+        else pathlib.Path(args.out).with_suffix(".json")
+    out_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
     L = []
     L.append("# V3 单 Agent smoke 报告\n")
@@ -91,7 +96,7 @@ def main():
         payload["mode"], payload["use_llm_requested"], configured))
     L.append("- 模型：%s" % (model or "(未配置)"))
     L.append("- 租户：%s" % args.tenant)
-    L.append("- 记录：`eval/agent_smoke_results.json`（不含任何密钥）\n")
+    L.append("- 记录：`%s`（不含任何密钥）\n" % out_json.as_posix())
     L.append("## 汇总\n")
     L.append("| id | 类型 | gate | llm_used | answer_llm | model | fallback | 耗时ms | answer字数 | citations | 主/辅 |")
     L.append("|---|---|---|---|---|---|---|---|---|---|---|")

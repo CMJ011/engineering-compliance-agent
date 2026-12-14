@@ -102,8 +102,15 @@
   因此采用**严格 JSON action 协议**（action 白名单 + 字段校验 + 非法即回退/启发式），不伪装成 function calling。
 - **规则优先**：requirement_check 先走自由文本规则解析；Planner 抽取的 `requirement_fields`
   只作规则解析失败时的 extractor fallback，且正文不得含 executable/verdict 等结论字段。
-- **前端冻结**：本轮只改后端（`web/server.py` 接线），`web/static/` 的 HTML/CSS/JS 未改；
-  `llm_used/model/tool_trace/fallback` 先写入返回 JSON 与 CLI 报告。
+- **前端状态显示（V3.1）**：`web/static/app.js` 已按后端真实字段显示：assistant 消息 meta
+  `LLM · <model> · planner + synthesizer`（按 `llm_roles`）或 `规则回退 · <fallback>`；侧栏
+  Agent ON/OFF、LLM 配置/模型（无 key 显示“未配置”）、资料域与隐私限制；assistant 消息折叠区
+  “查看 Agent 步骤”只展示 `tool_trace` 步骤与状态（不展示隐藏推理）；私有租户被隐私阻止时显示
+  “私有内容未外发，已回退规则”。`/api/bootstrap` 新增 `app.agent`（enabled / llm_configured / model /
+  local_model / provider / external_allowed_for_private），旧 `app.privacy` 字段保留兼容。
+- **端口独占（V3.1）**：`web/server.py` 同一端口只允许一个实例（`SingleBindHTTPServer`，
+  Windows `SO_EXCLUSIVEADDRUSE`），占用时报 `PORT_IN_USE` 并以退出码 2 退出；不自动结束未知进程；
+  `web/start_ui.bat` 支持可选端口参数并检测失败。
 
 ## 5. 运行与验收
 

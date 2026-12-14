@@ -60,6 +60,166 @@
   function normalizeErrors(errors) {
     return (errors || []).map((e) => Array.isArray(e) ? e.filter(Boolean).join(' · ') : String(e)).filter(Boolean);
   }
+
+  /* ---------- V3 Agent / LLM real-field display ---------- */
+  function agentBootstrapInfo() {
+    const app = (state.bootstrap && state.bootstrap.app) || {};
+    const agent = app.agent || {};
+    const privacy = app.privacy || {};
+    const enabled = agent.enabled !== undefined ? Boolean(agent.enabled) : Boolean(privacy.agent_enabled);
+    const configured = Boolean(agent.llm_configured);
+    const model = String(agent.model || '');
+    const local = Boolean(agent.local_model);
+    const externalAllowed = agent.external_allowed_for_private !== undefined
+      ? Boolean(agent.external_allowed_for_private)
+      : Boolean(privacy.private_external_allowed);
+    return { enabled, configured, model, local, externalAllowed };
+  }
+
+  function roleText(roles) {
+    const list = Array.isArray(roles) ? roles.filter(Boolean) : [];
+    return list.length ? list.join(' + ') : '—';
+  }
+
+  function agentMetaText(result) {
+    if (!result) return '基线';
+    const fallback = result.fallback || result.llm_fallback || '';
+    if (result.llm_used) {
+      let text = `LLM · ${result.model || '未配置'} · ${roleText(result.llm_roles)}`;
+      if (result.answer_llm_used === false) text += ' · 回答未由 LLM 合成';
+      if (fallback) text += ` · 回退 ${fallback}`;
+      return text;
+    }
+    return fallback ? `规则回退 · ${fallback}` : '规则回退';
+  }
+
+  function agentVerdictText(result) {
+    if (result && result.llm_used) {
+      const extra = result.answer_llm_used === false ? ' · 回答未由 LLM 合成' : '';
+      return `已参与（${result.model || '未配置'} · ${roleText(result.llm_roles)}${extra}）`;
+    }
+    const fallback = result && (result.fallback || result.llm_fallback);
+    return `未调用（规则回退${fallback ? '：' + fallback : ''}）`;
+  }
+
+  function privacyNotice(result) {
+    if (!result || result.fallback !== 'privacy_blocked_external_llm') return '';
+    return `<div class="agent-privacy-note"><b>私有内容未外发</b>当前资料域为私有租户，外部 LLM 已被 P4 隐私策略阻止，已回退规则回答（不会假装调用了 LLM）。切到“平台基准库”或使用本地模型即可看到 LLM 参与。</div>`;
+  }
+
+  function agentStepText(step) {
+    if (!step || typeof step !== 'object') return '';
+    const name = step.step || 'step';
+    const chunks = [name];
+    if (name === 'plan') {
+      const mode = step.mode === 'llm' ? 'LLM Planner'
+        : step.mode === 'skipped' ? '跳过'
+          : step.mode === 'deterministic' ? '确定性' : (step.mode || '确定性');
+      chunks.push(mode);
+      if (step.action) chunks.push(`action=${step.action}`);
+      if (step.intent) chunks.push(`intent=${step.intent}`);
+      if (Array.isArray(step.sub_queries)) chunks.push(`子问题 ${step.sub_queries.length}`);
+      if (step.ok === false && step.reason) chunks.push(step.reason);
+    } else if (name === 'plan_fallback') {
+      chunks.push('规则回退');
+      if (step.action) chunks.push(`action=${step.action}`);
+    } else if (name === 'tool') {
+      chunks.push(step.tool || 'tool');
+      if (step.forced) chunks.push('显式入口');
+      if (step.gate) chunks.push(`gate=${step.gate}`);
+      if (step.citations != null) chunks.push(`引用 ${step.citations}`);
+      if (step.conflict) chunks.push('冲突并列');
+      if (step.requirement_executable !== undefined && step.requirement_executable !== null) {
+        chunks.push(`executable=${step.requirement_executable}`);
+      }
+    } else if (name === 'verify') {
+      if (step.attempt) chunks.push(`第 ${step.attempt} 次`);
+      if (Array.isArray(step.errors) && step.errors.length) chunks.push(`错误 ${step.errors.join('、')}`);
+    } else if (name === 'synthesizer') {
+      if (step.skipped) chunks.push(step.reason || '已跳过');
+      else if (step.attempt) chunks.push(`第 ${step.attempt} 次`);
+    } else if (name === 'synthesize_fallback') {
+      chunks.push('确定性回退');
+      if (step.reason) chunks.push(step.reason);
+    }
+    if (step.latency_ms != null) chunks.push(`${Math.round(Number(step.latency_ms))} ms`);
+    if (step.skipped) chunks.push('跳过');
+    else if (step.ok === true) chunks.push('成功');
+    else if (step.ok === false) chunks.push('失败');
+    return chunks.filter(Boolean).join(' · ');
+  }
+
+  function agentStepsBlock(result) {
+    const steps = result && Array.isArray(result.tool_trace) ? result.tool_trace : [];
+    if (!steps.length) return '';
+    const items = steps.map((step) => `<li class="agent-step">${esc(agentStepText(step))}</li>`).join('');
+    return `<details class="agent-steps"><summary>查看 Agent 步骤（${steps.length}）</summary><ol class="agent-step-list">${items}</ol></details>`;
+  }
+
+  function renderAgentStatus() {
+    if (!state.bootstrap) return;
+    const info = tenantInfo();
+    const isPrivate = Boolean(info && !info.is_platform);
+    const agent = agentBootstrapInfo();
+    const sw = $('#agentSwitch');
+    if (sw) {
+      sw.textContent = agent.enabled ? 'ON' : 'OFF';
+      const row = $('#agentSwitchRow');
+      if (row) {
+        row.classList.toggle('on', agent.enabled);
+        row.classList.toggle('off', !agent.enabled);
+      }
+    }
+    const llm = $('#llmConfig');
+    if (llm) {
+      llm.textContent = agent.configured
+        ? `${agent.model || '已配置'}${agent.local ? '（本地）' : '（外部）'}`
+        : '未配置';
+    }
+    const dom = $('#agentDomain');
+    if (dom) dom.textContent = info ? (info.is_platform ? '平台基准库（公开）' : `${info.id}（私有租户）`) : state.tenant;
+    const limit = $('#agentPrivacyLimit');
+    if (limit) {
+      if (isPrivate) {
+        if (agent.local) limit.textContent = '私有内容：本地模型允许直接处理；外部 LLM 默认禁止。';
+        else if (agent.externalAllowed) limit.textContent = '私有内容：已显式授权外部 LLM（仅最小必要内容）。';
+        else limit.textContent = '私有内容未外发：外部 LLM 已按 P4 阻止，将回退规则。切到平台基准库或使用本地模型即可看到 LLM 参与。';
+      } else if (!agent.enabled) {
+        limit.textContent = 'Agent 已关闭（AGENT_ENABLED=false），将回退规则回答。';
+      } else if (!agent.configured) {
+        limit.textContent = 'LLM 未配置（缺少 key / 模型），将回退规则回答。';
+      } else {
+        limit.textContent = '平台公开内容可经 Agent 主链路调用 LLM；私有资料域仍受 P4 限制。';
+      }
+    }
+    const blockedPrivate = isPrivate && !agent.local && !agent.externalAllowed;
+    const sidePrivacy = $('#sidePrivacy');
+    const privacyChip = $('#privacyChip');
+    if (sidePrivacy) {
+      sidePrivacy.classList.toggle('warn', blockedPrivate || (isPrivate && agent.externalAllowed));
+      sidePrivacy.innerHTML = `<span class="privacy-dot"></span><span>${blockedPrivate ? '私有内容未外发（外部 LLM 已阻止）' : (isPrivate && agent.local ? '私有内容：本地模型允许' : (agent.externalAllowed ? '外部 LLM 已显式授权' : '私有内容默认不外发'))}</span>`;
+    }
+    if (privacyChip) {
+      privacyChip.classList.toggle('warn', blockedPrivate || (isPrivate && agent.externalAllowed));
+      privacyChip.textContent = blockedPrivate ? '私有内容未外发' : (isPrivate && agent.local ? '本地模型' : (agent.externalAllowed ? '外部 LLM 已授权' : '私有内容默认不外发'));
+    }
+    const cn = $('#composerNote');
+    if (cn) {
+      const agentLabel = !agent.enabled
+        ? 'Agent: OFF（规则回退）'
+        : (!agent.configured ? 'Agent: ON · LLM 未配置（规则回退）'
+          : `Agent: ON · LLM 主链路（${agent.model || '已配置'}${agent.local ? ' · 本地' : ''}）`);
+      const privateWarn = blockedPrivate ? '　/　当前私有资料域：LLM 调用将被隐私阻止' : '';
+      cn.textContent = `Enter 发送 · Shift + Enter 换行　/　${agentLabel}${privateWarn}`;
+    }
+    const ch = $('#checkAgentHint');
+    if (ch) {
+      const base = !agent.enabled
+        ? 'Agent: OFF · 规则判定'
+        : (!agent.configured ? 'Agent: ON · LLM 未配置 → 规则判定' : `Agent: ON · 规则判定 + LLM（${agent.model || '已配置'}）`);
+      ch.textContent = blockedPrivate ? `${base} · 私有资料域将回退规则` : base;
+    }
+  }
   function toast(message, tone = 'info') {
     const root = $('#toastRoot');
     if (!root) return;
@@ -142,7 +302,7 @@
       statRow.innerHTML = [
         ['INDEXED CLAUSES', index == null ? '—' : index, '条', '平台基准库 · 可检索条文'],
         ['HUMAN ANNOTATIONS', annotations == null ? '—' : annotations, '条', '已结构化 · 其余不硬判'],
-        ['TEST SUITE', tests == null ? '—' : tests, 'tests', 'V2 规则与隐私回归'],
+        ['TEST SUITE', tests == null ? '—' : tests, 'tests', 'V3 Agent 与隐私回归'],
         ['PRIVATE OUTBOUND', external ? 'ON' : '0', '', '默认外部 LLM 外发'],
       ].map(([label, value, unit, foot]) => `
         <div class="stat">
@@ -187,6 +347,7 @@
       else if (info.id === 'demo-acme') hint.textContent = '演示租户 · synthetic 文件 · 合同完整性已声明';
       else hint.textContent = `私有资料域 · ${info.docs || 0} 条索引 · ${info.client_requirements || 0} 条甲方要求`;
     }
+    renderAgentStatus();
   }
 
   function switchView(view, scroll = true) {
@@ -471,15 +632,20 @@
       if (errors.length) {
         body += `<div class="reminder bad">校验提示：${esc(errors.join('；'))}</div>`;
       }
+      body += privacyNotice(msg.result) + agentStepsBlock(msg.result);
     } else {
       body = '<div class="error-message">没有返回结果。</div>';
     }
     const badge = msg.result ? gateBadge(msg.result) : '';
+    const metaText = msg.result
+      ? agentMetaText(msg.result)
+      : (msg.loading ? '处理中' : (msg.error ? '请求失败' : '基线'));
+    const metaCls = msg.result ? (msg.result.llm_used ? 'agent-meta is-on' : 'agent-meta is-off') : 'agent-meta';
     return `
       <div class="message message-assistant">
         <div class="message-rail"><div class="brand-mini">基</div></div>
         <div class="message-main">
-          <div class="message-meta">基线 · RULE ENGINE ${badge}</div>
+          <div class="message-meta">基线 · <span class="${metaCls}" data-agent-meta>${esc(metaText)}</span> ${badge}</div>
           ${body}
         </div>
       </div>`;
@@ -699,7 +865,7 @@
         <div class="verdict-meta">
           <span>合同状态　<b>${esc(contractStatusLabel(contractStatus))}</b></span>
           <span>判定来源　<b>确定性规则</b></span>
-          <span>外部 LLM　<b>未调用</b></span>
+          <span>LLM　<b>${esc(agentVerdictText(result))}</b></span>
         </div>
       </div>
       <div class="basis-section">
@@ -924,9 +1090,13 @@
       return;
     }
     const errors = normalizeErrors(state.checkErrors);
+    const metaCls = state.checkResult.llm_used ? 'agent-meta is-on' : 'agent-meta is-off';
     root.innerHTML = `<div class="check-result">
+      <div class="message-meta">基线 · <span class="${metaCls}" data-agent-meta>${esc(agentMetaText(state.checkResult))}</span> ${gateBadge(state.checkResult)}</div>
+      ${privacyNotice(state.checkResult)}
       ${requirementContent(state.checkResult, { check: true })}
       ${errors.length ? `<div class="reminder bad">校验提示：${esc(errors.join('；'))}</div>` : ''}
+      ${agentStepsBlock(state.checkResult)}
     </div>`;
   }
 

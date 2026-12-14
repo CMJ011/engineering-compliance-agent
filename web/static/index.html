@@ -56,14 +56,27 @@
         <p class="tenant-hint" id="tenantHint">加载中…</p>
       </div>
 
+      <div class="side-agent" id="sideAgent" aria-label="Agent 与 LLM 状态">
+        <div class="side-agent-row" id="agentSwitchRow">
+          <span>Agent</span><b id="agentSwitch">…</b>
+        </div>
+        <div class="side-agent-row">
+          <span>LLM</span><b id="llmConfig">未配置</b>
+        </div>
+        <div class="side-agent-row">
+          <span>资料域</span><b id="agentDomain">…</b>
+        </div>
+        <p class="side-agent-note" id="agentPrivacyLimit">加载中…</p>
+      </div>
+
       <div class="side-privacy" id="sidePrivacy">
         <span class="privacy-dot"></span>
         <span>私有内容默认不外发</span>
       </div>
 
       <div class="side-meta">
-        <span>V2 · 2026</span>
-        <span id="sideTests">236 TESTS</span>
+        <span>V3 · 2026</span>
+        <span id="sideTests">269 TESTS</span>
       </div>
     </aside>
 
@@ -89,7 +102,7 @@
             <div class="hero">
               <div class="hero-grid" aria-hidden="true"></div>
               <div class="hero-main">
-                <p class="kicker"><span class="rule"></span>工程资料合规 · 规则引擎</p>
+                <p class="kicker"><span class="rule"></span>工程资料合规 · Agent + 规则校验</p>
                 <h1>把规范，<br><em>放回它的位置。</em></h1>
                 <p class="hero-lede">从平台强制底线到项目私有文件，先看效力，再看更严；判不了就并列，不替客户猜。</p>
                 <div class="hero-actions">
@@ -200,7 +213,7 @@
                   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
                 </button>
               </form>
-              <p class="composer-note">Enter 发送 · Shift + Enter 换行　/　默认不调用外部 LLM</p>
+              <p class="composer-note" id="composerNote">Enter 发送 · Shift + Enter 换行　/　Agent 状态加载中…</p>
             </div>
           </section>
 
@@ -228,7 +241,7 @@
                   <textarea id="checkInput" rows="4" maxlength="4000" placeholder="例如：甲方要求只验收一般项目，可以吗？"></textarea>
                   <div class="form-actions">
                     <button class="btn btn-primary" type="submit">判定可执行性 <span class="arrow">→</span></button>
-                    <span class="form-hint">规则判定 · 不调用外部 LLM</span>
+                    <span class="form-hint" id="checkAgentHint">Agent 状态加载中…</span>
                   </div>
                 </form>
                 <div class="check-examples">
