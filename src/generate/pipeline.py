@@ -21,7 +21,7 @@ from src.retrieval.bm25 import (BM25Index, load_corpus, load_support_corpus,
                                 tokenize)
 from src.generate.schema import (validate_output, verify_citations,
                                  check_value_fabricated, trace_id)
-from src.generate.llm_client import LLMClient, LLMError
+from src.generate.llm_client import LLMClient, LLMError, use_llm_env
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -68,9 +68,10 @@ def coverage(query, text):
 
 
 class Pipeline:
-    def __init__(self, llm=None, use_llm=False):
+    def __init__(self, llm=None, use_llm=None):
         self.llm = llm                # 可注入 LLMClient / MockLLMClient
-        self.use_llm = use_llm        # 默认 False：模板基线；True 时尝试语言层改写
+        # 显式开关：入参 > 环境变量 USE_LLM；默认 False（模板基线）
+        self.use_llm = use_llm_env() if use_llm is None else bool(use_llm)
         self.support = load_support_corpus()          # 含公告 front_matter
         self.docs = load_corpus()                    # 进 BM25 的正文
         self.by_cid = {c["chunk_id"]: c for c in self.support}

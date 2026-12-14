@@ -2,7 +2,7 @@
 
 > 给资料员和项目技术员用的合规问答助手：把规范和合同条文变成**可查、可判、可追溯**的答案。
 > 知识库：GB 50300-2013《建筑工程施工质量验收统一标准》+ GB 55032-2022《建筑与市政工程施工质量控制通用规范》+ GF-2017-0201《建设工程施工合同（示范文本）》（415 条，已进检索）+ 施工组织设计（脱敏样例，待建）
-> 技术栈：Python / BM25（中文 2-gram 分词）+ 元数据双路检索 + 条款裁决规则 / FastAPI / OpenAI-compatible LLM（仅语言层，默认模板基线，未配密钥）
+> 技术栈：Python / BM25（中文 2-gram 分词）+ 元数据双路检索 + 条款裁决规则 / FastAPI / OpenAI-compatible LLM（仅语言层，`USE_LLM=true` 或 `--use-llm` 开启，默认模板基线；密钥由用户配置在 `.env`）
 
 ---
 
@@ -56,7 +56,7 @@
 > 注意：**L1 形式 22/22 ≠ 语义正确率**。形式检查只查结构/引用/数字不编造；
 > 语义要点（required_facts）覆盖全部 14 条应答题（v0.6），由 `gold_clauses` 抽取关键表述。
 
-生成层是**确定性模板基线（未接 LLM）**：措辞=原文直引；LLM 改写见 backlog B-17。
+生成层默认**确定性模板基线**（措辞=原文直引）；LLM 语言层改写已实现：`LLMClient` 读 `LLM_BASE_URL/LLM_API_KEY/LLM_MODEL`（或 `.env`），`USE_LLM=true` / `--use-llm` 显式开启；生成后仍过数值/条号校验，失败回退模板。真实密钥由用户配置。
 - 门控 = 关键词意图 + 阈值 8.0 + coverage 0.30
 - 多条文汇总 = score ≥ 0.7×top1（≤8 条，答案偏长 → B-18）
 - C3-02 结论由 `mandatory_history` 元数据生成（「自 2023-03-01 起已废止该强制性」）
@@ -73,7 +73,7 @@
 - 切块：`src/ingest/parse_gf2017.py` → **415 chunk**：协议 13 / 通用 286 / 专用 115 / 说明 1
 - 叶子条款切块（纯标题不成块）；**专用 ↔ 通用同编号配对 114 条**，15.2 挂到通用分节（15.2.1–15.2.4）；
   专用条款缺第 19 章（索赔）——原文如此，已记入 parse_report
-- 尚未进检索/评估（S-3 下一步）；条款优先级裁决（1.5 合同文件优先顺序）等 LLM（B-17）与语义检查补齐后落地
+- 已进检索（S-3.1，414 条 / 总索引 538）；合同问答评估集见 S-3.2（`eval/contract_cases_v0.json`，10 条）
 - 测试：`tests/test_parse_gf2017.py`（10 条）
 
 ### S-3.1（2026-12-14）：合同进检索 + C5 规则裁决 + LLMClient
@@ -92,7 +92,19 @@
 
 未做（保持单 Agent，本轮不做）：V2 客户私有库/多租户/完整冲突门控/并列客户选择；合同语料尚未建检索评估集（C5 之外）。
 
-**下一步**：S-3.2 —— 合同检索评估集 + C5 与 pipeline 联动；B-17 真实密钥接入（用户配置）
+### S-3.2（2026-12-14）：LLM live 入口 + B-25 合同问答评估
+
+| 项 | 结果 |
+|---|---|
+| LLM 入口 | `LLMClient` 支持 `.env`（简单解析，不覆盖已有环境变量）；显式开关 `USE_LLM=true` / `--use-llm`，默认 False；本地 Ollama 允许无 key；`{{repr}}`/日志只显示 `set/unset` 或掩码 |
+| live 冒烟 | `python tools/run_llm_smoke.py`（默认只看配置不联网）/ `--use-llm`（真实请求，失败自动回退模板并复跑校验） |
+| B-25 评估集 | `eval/contract_cases_v0.json` 10 条（1.5 / 15.2 / 12.2 / 15.3 / 14.1 / 13.2 / 7.3 / 6.1 / 15.4 + 1 条 synthetic 专用条款） |
+| B-25 结果 | gate 10/10、hit@8 10/10、首条命中 9/10、L1 形式 10/10、required_facts 10/10 |
+| 标准 22 条 | 无退化：hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14 |
+| 范围锁定 | C5 规则层只出独立裁决报告，**不接入 pipeline**；完整冲突门控 / 并列客户选择 = V2（B-26 明确为 V2） |
+| B-24 扩展 | SAMR 官方 DOCX 核对扩到 **13 条**（C5 + B-25 用到的全部条款），其余 402 条仍标未核验 → `docs/corpus_verification.md` |
+
+**下一步**：用户配置 `.env` 后跑一次 `python tools/run_llm_smoke.py --use-llm` 做 live 验证；其余为 V2（客户私有库、冲突门控/并列选择）
 
 ---
 
@@ -128,7 +140,9 @@ engineering-compliance-agent/
 ├─ eval/
 │  ├─ cases_v0.json             # 22 条评估集（v0.6，含 required_facts）
 │  ├─ c5_cases.json             # 10 条 C5 条款冲突用例（synthetic 项目文件）
+│  ├─ contract_cases_v0.json    # 10 条 B-25 合同问答评估集
 │  ├─ day3_c5_report.md         # C5 裁决报告（expected/actual + trace）
+│  ├─ day4_b25_report.md        # B-25 合同问答报告
 │  ├─ day1_baseline.md          # S-1 基线报告
 │  └─ day2_s2_report.md         # S-2 报告（生成 + 引用三校验）
 ├─ src/
@@ -156,9 +170,17 @@ python src/ingest/parse_gb55032.py
 python tools/doc_text.py data/raw/GF-2017-0201.doc data/parsed/GF-2017-0201.raw.txt
 python src/ingest/parse_gf2017.py
 
-# C5 条款冲突裁决（10 条）
+# C5 条款冲突裁决（10 条，独立报告，不接入 pipeline）
 python tools/build_c5_cases.py
 python tools/run_c5.py
+
+# B-25 合同问答评估（10 条）
+python tools/build_b25_cases.py
+python tools/run_b25.py
+
+# LLM live 冒烟（默认不联网；加 --use-llm 或 USE_LLM=true 才请求）
+python tools/run_llm_smoke.py
+python tools/run_llm_smoke.py --use-llm
 
 # GF-2017-0201 官方发布版抽样核对（B-24）
 python tools/verify_gf2017_samr.py
