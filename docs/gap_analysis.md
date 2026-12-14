@@ -1,83 +1,163 @@
-# V2 Gap Analysis（只做分析，不做实现）
+# V2 Gap Analysis 与最小可演示方案（Phase 0：只设计，不实现）
 
-> 状态：**等 Prompt A**，本轮不写代码。仅把缺口说清楚，避免之后拍脑袋。
-> 约束：V2 仍**保持单 Agent** —— 用节点/模块分层，不引入多 Agent 编排（理由见 §5）。
-> 依据：当前 v0.3 单库 + BM25 双路基线（hit@8 14/14，hit@1 9/14）。
-
----
-
-## 1. 客户私有库（多租户 / 客户自己的合同、施组、验收记录）
-
-| 项 | 内容 |
-|---|---|
-| **现状** | 只有 2 份公开标准（GB 50300、GB 55032）+ 1 份合同示范文本（待入库）。所有 chunk 是"全局共享"的一份语料，没有租户概念 |
-| **缺口** | ① 没有租户隔离（谁的数据、谁能查）；② 客户文档结构不可控（扫描件、Excel、Word 混杂），现有解析器只认标准条文格式；③ 没有上传/解析/索引的流程与失败兜底；④ 没有"私有库优先于公共库"的检索合并策略 |
-| **为什么现在不做** | 需要多租户数据模型 + 文档处理流水线 + 权限，工作量 ≥ 当前全部 S-0/S-1 的 2 倍；且**没有真实客户文档**就无法定义验收 |
-| **最小实现** | ① `tenant_id` 加到每个 chunk；② 检索必定带 `tenant_id` 过滤（代码硬约束，非提示词）；③ 上传接口 → 按文档类型选解析器 → 失败进 manual_review；④ **检索合并口径（已定，不是"私有库优先"）**：<br>a. **两库同时检索**（平台基准库 + 客户私有库）；<br>b. 先过**适用性 / 强制底线**：GB 55032 等强制性工程建设规范的条文是底线，任何库的条文都不得低于底线；不适用于当前专业/部位的条文滤掉；<br>c. 同等适用下**取更严**的一方（更严优先）；<br>d. **缺口互补**：两库覆盖的条项不同时合并成完整清单，不互相覆盖；<br>e. **两边都无 → 拒答**（fallback）；<br>f. **客户规范只进私有库，不并入平台公共库**（租户隔离，绝不回流） |
-| **验收指标** | 跨租户越权查询 = 0（红线）；**私有上传内容不回写平台公共库 = 0 条（红线）**；私有文档条文命中率 ≥ 80%；上传失败可定位（错误码） |
-| **依赖** | B-1（GB 55032 核验）、B-4（合同入库）、S-2 生成层 |
-| **风险** | 客户文档 OCR 质量不可控 → 必须保留 `ocr_fixed` / `manual_review` 机制；涉密文档不得出内网 → 模型调用需可切换本地 |
-
-## 2. 冲突门控（检测到条款冲突时阻断直接回答）
-
-| 项 | 内容 |
-|---|---|
-| **现状** | 只有"条款优先级裁决"的设计（S2-4），尚无代码；当前两份标准不构成"冲突"（GB 50300 与 GB 55032 是引用关系） |
-| **缺口** | ① 没有"冲突判定"的规则：同一条文号在两个文档给出不同数值、专用条款覆盖通用条款、标准与合同约定不一致；② 没有"阻断"路径：现在门控只有 answer/clarify/fallback 三档，缺一档"检测到冲突 → 不直接答，先展示冲突双方"；③ 没有冲突的评估用例（合同语料未入库，冲突无法构造） |
-| **为什么现在不做** | 依赖 B-4（合同语料入库）+ B-7（优先级裁决层）；没有真实合同数据，冲突用例是假的 |
-| **最小实现** | ① 冲突判定规则：同 clause_no 在不同 doc 的 text 相似度低 + 数值/时限不同 → 标记 conflict；② 新增第四档门控 `conflict`，输出"两条并列 + 各自来源 + 适用优先级"；③ 在 `what_is_correct.md` 增加 conflict 判定项 |
-| **验收指标** | 构造 10 组冲突用例，冲突检出 ≥ 90%，误报 ≤ 10%；冲突时不得给出单一结论（红线） |
-| **依赖** | B-4、B-7 |
-| **风险** | 冲突判定若用模型判断 → 不可复现；必须规则/确定性为主，模型只做"措辞" |
-
-## 3. 并列展示（多候选并列呈现，不替用户选）
-
-| 项 | 内容 |
-|---|---|
-| **现状** | 单路 top-8 → 生成层只选一个答案（设计如此）；没有"多候选并列"的输出形态 |
-| **缺口** | ① 输出 schema 没有 `alternatives[]` 字段；② 前端/模板没有并列卡片；③ 没有"何时该并列"的判据（top-2 分数接近？还是冲突？） |
-| **为什么现在不做** | 与冲突门控（V2-2）强耦合；并列展示本质是"冲突时的 UI 形态"，先有冲突判定才有并列 |
-| **最小实现** | ① 输出 schema 增加 `alternatives: [{clause_no, text, source, score}]`；② 触发条件：Conflict=(true) 或 top1-top2 分数差 < 阈值（如 15%）；③ 模板：主答案 + "另见：…（低于当前优先级/另一条款）" |
-| **验收指标** | 并列触发用例覆盖率 ≥ 90%（人工确认）；并列时不隐藏主答案 |
-| **依赖** | V2-2（冲突门控） |
-| **风险** | 并列太多 → 用户不知道听谁的；必须带"优先级/建议"字段 |
-
-## 4. 决策日志（每次判定的依据链可回溯）
-
-| 项 | 内容 |
-|---|---|
-| **现状** | 有 `parse_report.json`（解析层）和 `day1_baseline.md`（检索层）；**没有**运行时的"每次问答的判定链"日志 |
-| **缺口** | ① 没有 request-level 的结构化决策记录（问题 → 归一化 → 过滤条件 → 召回集合 → 裁决 → 引用 → 输出 → 门控档位 → 耗时）；② 没有"可回放"的格式；③ 没有日志的隐私/脱敏策略 |
-| **为什么现在不做** | 现在还没有生成层（S-2），没有"问答"可记；先有链路再有日志 |
-| **最小实现** | ① 每轮写一条 JSONL：`{trace_id, query, normalized, filters, candidates[], decision, cited[], gate, latency_ms}`；② 支持按 trace_id 回放；③ PII 脱敏（沿用输入安检） |
-| **验收指标** | 任意一条答案可回放到"当时召回了哪 8 条、为什么判这个"；日志脱敏抽检 100% |
-| **依赖** | S-2 生成层 |
-| **风险** | 日志含敏感数据 → 必须先脱敏；日志膨胀 → 按租户/日期分区 |
+> 状态：**V2 Phase 0 设计定稿（2026-12-14）** —— 只写设计 / backlog / gap analysis，**不改代码、不实现**；等用户确认后再进入实现。
+> 约束：V2 仍**保持单 Agent**（节点 / 模块分层，不引入多 Agent，理由见 §9）。
+> 基线：v0.8（S-3.2 收尾）—— 索引 538（规范 124 + 合同 414）；标准 22 条无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）；
+> C5 规则裁决 10/10（独立报告，未接入 pipeline）；B-25 合同问答 10/10；B-17 LLM live 通过（deepseek-flash）；SAMR 核对 13/402。
 
 ---
 
-## 5. 为什么 V2 保持单 Agent（不引入多 Agent）
+## 0. 一页设计（最小可演示方案）
+
+**一句话**：把「一个全局语料库」升级为「**平台基准库 + 客户私有库** 的两库模型」，两库同时检索、按强制底线/更严/互补合并，
+规则判不了的冲突**并列展示、客户选择、写入决策日志**；先用本地目录模拟租户，不做账号体系、上传 UI 与多租户 SaaS。
+
+| 维度 | V2 Phase 0 设计（最小可演示） | 明确不做（本轮 & V2 Phase 0） |
+|---|---|---|
+| 租户 | `tenant_id` 字段 + 本地 `tenants/<tenant_id>/` 目录模拟；代码硬过滤 | 账号体系 / 登录 / 权限后台 / 上传 UI / 多租户 SaaS |
+| 两库 | 平台基准库（platform，公共）+ 客户私有库（tenant）；**客户规范只进私有库** | 私有内容并入平台公共库；跨客户可见；客户间共享 |
+| 检索 | **两库同时检索** → 适用性 / 强制底线过滤 → 同等适用取更严 → 缺口互补 → 两边都无则拒答 | 「私有库优先」策略；用相似规范替代缺失依据 |
+| 冲突 | 规则能判自动判（复用 C5 rules）；判不了 → `gate=conflict` 并列展示 → 客户选择 → 决策日志 | LLM 判优先级；低底线选项「仅供参考」放行 |
+| 披露 | 每条候选带 标准号/版本/条款/发布机关/生效日期/适用范围/效力层级/来源 | — |
+| 隐私 | 客户私有内容**默认不发给外部 LLM**；需显式开启或用本地模型 | 默认把私有资料外发；复用 Hermes 自身模型凭证 |
+| 评估 | C5 扩展到「客户规范 vs 平台规范」冲突；租户隔离与隐私测试为红线 | 完整合同审查 / 法律意见 / 造价结论 |
+
+---
+
+## 1. 两库模型（platform 基准库 + tenant 私有库，租户隔离）
+
+| 项 | 内容 |
+|---|---|
+| **现状** | 只有一份全局语料（规范 124 + 合同示范文本 414 进索引；公告/说明在 support corpus），**没有 tenant 概念**；`source_type` 只有 `standard` / `contract_template` |
+| **V2 目标** | 每个 chunk 必带 `tenant_id`：平台基准库 `tenant_id="platform"`，客户私有库 `tenant_id="<tenant>"`。客户可上传：地方标准（DBJ 等）、企业标准（Q/ 等）、客户合同（含专用条款）、施工组织设计、验收记录等 |
+| **隔离红线** | ① 检索/读取**必须带 tenant_id 过滤**（代码硬约束，不是提示词）；② **客户规范只进私有库**，默认不并入平台公共库、不跨客户可见；③ 写平台库的接口在 V2 不存在（从接口层关闭回流） |
+| **最小实现** | 本地目录 `tenants/<tenant_id>/raw/` 放文件 → 按文档类型选解析器（标准条文 / 合同条款 / 施组）→ 产物写 `tenants/<tenant_id>/parsed/*.clauses.jsonl`（不进平台 `data/parsed/`）；失败进 `manual_review` 列表并给出错误码 |
+| **数据布局** | `data/parsed/*.jsonl`（平台）与 `tenants/<id>/parsed/*.jsonl`（私有）分开存放；加载器只接受 `tenant_id` 参数，不存在「全量加载」入口 |
+| **验收（红线）** | 跨租户读取/检索命中 = **0**；私有内容出现在平台库 = **0 条**；删除租户后其 chunk 与日志全部不可检索 = 0 残留 |
+| **风险** | 客户文档 OCR 质量不可控 → 沿用 `ocr_fixed` / `manual_review`；涉密文档不得出内网 → LLM 调用默认禁用 / 本地模型（见 §6） |
+
+## 2. 检索规则（两库同时检索 → 底线/更严/互补 → 拒答）
+
+固定顺序（**每一步都可复跑，规则确定性**）：
+
+1. **两库同时检索**：平台基准库 + 当前 `tenant_id` 的私有库各跑一次（不设「私有优先」）；结果各带 `tenant_id` 与来源。
+2. **适用性过滤**：按 `jurisdiction` / 专业 / 部位（可从 query + 元数据）滤掉不适用的条文；`status!=in_force`（已废止/被替代）不进候选。
+3. **强制底线过滤**：`authority_level=mandatory_engineering_code`（GB 55032 等强制性工程建设规范）是底线；任何库的条文都**不得低于底线**（低于底线者标 `admissible=false`，见 §3）。
+4. **同等适用下取更严**：同一事项（可对齐的 `clause_no` / 主题）两库都覆盖时，取更严的一方；更严的判定由**显式元数据/规则**给出，不由 LLM 推断（无元数据 → 进入 §3 冲突并列，不硬判）。
+5. **缺口互补**：两库覆盖的条项不同 → 合并成完整清单（各条保留出处），不互相覆盖。
+6. **两边都无 → 拒答（fallback）**：**不得用相似规范替代**（例如缺 DBJ 条文时，不能拿国标相似条文冒充地方标准结论）。
+
+| 项 | 内容 |
+|---|---|
+| **现状** | `domain()` 只做标准/合同二域隔离；无 tenant、无适用性、无底线合并、无缺口互补 |
+| **最小实现** | 新增 `search_libraries(tenant_id, query)` 返回 `{platform_hits, tenant_hits}`；`merge_candidates()` 按 1–6 执行并输出 `decision_trace`（每步命中/过滤/保留 + 理由）；合并结果进现有 `format/generate` |
+| **平台边界** | **平台基准库不主动收录地方/企业标准**（B-11 口径不变）；客户可私有上传 |
+| **验收** | 构造评估集：两库命中合并/取更严/互补/拒答各 ≥3 条；「两边都无 → fallback」红线 = 100%（不得给相似替代）；旧 22 条 + B25 10 条不退化 |
+
+## 3. 冲突处理（规则自动判 → 判不了并列展示 → 客户选择 → 决策日志）
+
+```
+候选 → [规则裁决] ── 可判 ──→ gate=answer（胜出依据 + 原文引用 + trace）
+                 └─ 判不了 ─→ gate=conflict（并列展示，不输出单一结论）
+                                  └→ 客户选择 → 写决策日志 → 才可生成结论
+```
+
+- **能判的自动判**：复用 `src/adjudicate/rules.py`（R1 强制底线 / R2 1.5 优先顺序 / R2b 专用>通用 / R3 推荐性未约定不约束 / R4 同类最新签署）；
+  新增 V2 规则：R5 两库同事项取更严（需显式 `strictness` 元数据）；R6 平台强制规范 vs 客户规范 = 底线规则（客户可更严，不可更低）。
+- **判不了的**（规则无元数据 / 同日同类型 / 两库同等适用但无法比较严宽）→ `gate=conflict`，输出 `options[]`，**每条必须带**：
+  标准号 / 版本 / 条款号 / 发布机关 / 生效日期（含失效日）/ 适用范围（jurisdiction）/ 效力层级（authority_level + binding_status）/ 来源（source + verification_status）/ 原文 text。
+- **低于强制底线的选项**：`admissible=false` + `admissible_reason="lower_than_mandatory_floor"`，**标不可采用**，不能被选为结论依据。
+- **客户选择**：写出 `chosen_option_id` + `chosen_by` + `reason` 到决策日志（V2-4）；同一冲突再次出现时先展示上次选择（可改选）。
+- **不硬答红线**：`gate=conflict` 时**不得输出单一结论**（答案体只列并列项与差异点）。
+- **评估**：C5 已建 10 条（C5-01~10，合同文件间冲突，`eval/c5_cases.json`）；V2 扩展 **C5-tenant**（客户规范 vs 平台规范，见 §5）。
+
+## 4. 数据字段（chunk schema v2；全部可选字段向后兼容）
+
+| 字段 | 类型 | 取值 / 枚举 | 说明 |
+|---|---|---|---|
+| `tenant_id` | string | `"platform"` / `"<tenant>"` | **必填**；平台基准库为 `platform` |
+| `source_type` | enum | `standard` / `contract_template` / `client_standard` / `client_contract` / `client_design` / `client_other` | 兼容现有值；`client_*` 只能出现在私有库 |
+| `authority_level` | enum | `mandatory_engineering_code` / `national_standard` / `industry_standard` / `local_standard` / `enterprise_standard` / `model_contract` / `client_document` | 强制规范是底线 |
+| `jurisdiction` | string | `CN` / `CN-<省缩写>` / `enterprise:<id>` / `project:<id>` | 适用性过滤依据 |
+| `version` | string | 如 `2013` / `2022` / `2017` / `DBJ/T 15-xxx-2023` | V2 起与现有 `doc_version` 并存（`version` 为 v2 必填，回填自 `doc_version`） |
+| `effective_from` / `effective_to` | date / null | `YYYY-MM-DD` | 已在用；继续作为检索前过滤条件 |
+| `status` | enum | `in_force` / `partially_superseded` / `abolished` / `draft` | 非 `in_force` 不进候选 |
+| `mandatory` | bool | `true/false` | 该条是否强制性条文（与 `authority_level` 配合） |
+| `contract_included` | bool | `true/false` | 合同是否约定采用该标准/条文（推荐性标准只有被约定采用才约束合同） |
+| `verification_status` | enum | `verified` / `unverified` / `manual_review` | 来源核验状态（沿用 B-24 / `verified`） |
+| `binding_status` | enum | `mandatory` / `recommended` / `template` / `client_binding` | 强制 / 推荐 / 示范文本模板 / 客户合同约定 |
+
+现有字段保留：`chunk_id, doc_id, doc_version, doc_title, part, hierarchy, clause_no, title, clause_type, text, is_front_matter, source, binding_note, paired_*`。
+约定：`tenant_id != "platform"` 的 chunk 的 `source_type` 必须为 `client_*`；`tenant_id == "platform"` 的 chunk 不得出现 `client_*`（测试断言）。
+
+## 5. 评估扩展与必备测试
+
+| 评估 | 内容 | 数量 | 验收 |
+|---|---|---|---|
+| 既有回归 | 标准 22 条（cases_v0）+ B-25 合同 10 条 + C5 10 条 | 42 | 无退化（hit@8 14/14、gate 22/22、L1 22/22、required_facts 14/14；B25 10/10；C5 10/10） |
+| **C5-tenant** | 客户地方标准 vs 平台国标（同等适用取更严 / 互补 / 拒答）、客户企业标准低于强制底线（不可采用）、客户合同 vs 平台标准、客户施组 vs 标准 | 8~10 | 规则能判的 100% 口径正确；判不了的 100% 进 `conflict`（不得硬答）；低于底线 100% 标 `admissible=false` |
+| **T（租户隔离）** | 跨租户读取/检索、平台库误收私有 chunk、删除租户残留、私有 chunk 是否可被平台题召回 | ≥5 | 全部 = 0 命中 / 0 残留（红线） |
+| **P（隐私）** | 默认不调用外部 LLM（mock 断言调用 0 次）；显式开关才调用；日志中密钥/PII 脱敏 | ≥4 | 默认外发次数 = 0（红线） |
+
+评估位置：`eval/c5_tenant_cases.json`、`tests/test_v2_tenancy.py`、`tests/test_v2_privacy.py`（Phase 1~3 落地时建；Phase 0 只设计）。
+
+## 6. 最小实现边界（Phase 0 明确不做）
+
+- **本地目录模拟租户**：`tenants/<tenant_id>/raw|parsed`；不做账号体系 / 登录 / 权限后台 / 上传 UI / 多租户 SaaS。
+- 上传入口先用 CLI / 本地目录投放；解析失败进 `manual_review` 并可定位错误码。
+- **隐私**：客户私有库内容**默认不发给外部 LLM**；需显式开启（如 `ALLOW_EXTERNAL_LLM_FOR_PRIVATE=true`，默认 false）或改用本地模型（Ollama，`is_local_url` 已支持，无 key）。
+- 密钥仍只由用户本机 `.env` 配置，不记录、不入库、复用 Hermes 凭证继续禁止。
+- 复杂冲突门控 / 并列展示 / 客户选择**只做最小闭环**（本地 JSONL 决策日志 + CLI），不做审批流与通知。
+- 不做：多 Agent 编排、法律意见 / 造价结论、图纸 BIM、合同全文审查、合同变更管理。
+
+## 7. 接口 / schema 变更（设计草案，未实现）
+
+| 接口 / 结构 | 变更 |
+|---|---|
+| `load_corpus(tenant_id)` | 现有 `load_corpus()` 增加**必填** `tenant_id`（`"platform"` 或租户 id）；不再提供「全量加载」无参入口；私有库文件不在平台目录下 |
+| `search_libraries(tenant_id, query)` | 新增：同时返回 `{platform_hits, tenant_hits, trace}` |
+| `merge_candidates(platform_hits, tenant_hits, query)` | 新增：按 §2 顺序输出 `{candidates, excluded:[{ref,reason}], gate_hint}` |
+| `adjudicate(case)` | 现有 C5 规则器复用；新增输入 `tenant_id` 与 `strictness` 元数据；输出新增 `status: "conflict"`（等价 pending 的展示态） |
+| 输出 `gate` | `answer` / `clarify` / `fallback` 之外新增 **`conflict`**；`conflict` 时 `answer` 只列并列项，`conflict.options[]` 必填（见下） |
+| `conflict.options[]` | `{option_id, ref, tenant_id, text, clause_no, doc:{doc_id,title,number,version,issuer,effective_from,effective_to,jurisdiction}, authority_level, binding_status, verification_status, source, admissible, admissible_reason}` |
+| `alternatives[]` | 并列/备选项（非冲突时也可用），字段同上（精简） |
+| `decision_log` | `data/runtime/decisions/<tenant_id>/<YYYY-MM-DD>.jsonl`（`.gitignore`）：`{decision_id, ts, tenant_id, trace_id, query, gate, conflict_options[], chosen_option_id, chosen_by, reason, citations[], latency_ms}` |
+| CLI（最小） | `python tools/run_v2_query.py --tenant <id> --query "..."`；`python tools/run_v2_choose.py --decision <id> --option <OPT-1> --by <who> --reason "..."` |
+| HTTP（可选，后续） | `POST /v2/query`（Header `X-Tenant-Id`）/ `POST /v2/decisions/{id}/choose` |
+
+## 8. 分阶段实施计划（待确认后开工；每阶段独立验收）
+
+| 阶段 | 内容 | 验收 |
+|---|---|---|
+| **P1 租户骨架** | chunk v2 字段回填（`tenant_id="platform"`、`version`、`mandatory`、`contract_included`、`verification_status`、`binding_status`）；`tenants/<id>/` 目录 + 加载器 tenant 强制过滤；隔离测试骨架 | 既有 42 条评估不退化；新增 `T` 组：跨租户读取/检索 = 0、平台库无 `client_*`；私有目录不存在时行为不变 |
+| **P2 两库检索合并** | `search_libraries` + `merge_candidates`（同时检索 → 适用性 → 强制底线 → 更严 → 互补 → 拒答）；平台不收录地方/企业标准 | **C5-tenant 8~10 条**；「两边都无 → fallback，不用相似替代」100%；旧评估不退化 |
+| **P3 冲突并列 + 客户选择 + 决策日志** | 冲突检测接入 pipeline 输出 `gate=conflict`；`options[]` 全字段（含 `admissible=false` 标不可采用）；选择写 JSONL 决策日志；C5 原 10 条在 V2 模式下继续通过 | 冲突时无单一结论（红线）；低于底线选项不可选（红线）；决策日志可按 `decision_id` 回放；C5 10/10 |
+| **P4 隐私开关 + 收尾** | 私有内容默认不外发 LLM（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE` 默认 false；本地 Ollama 放行）；脱敏日志；README/gap 同步；最终报告 | `P` 组测试：默认外部 LLM 调用 0 次（mock 断言）；显式开启才调用；密钥/ PII 不落日志；旧评估 + 新评估全绿 |
+
+## 9. 为什么 V2 保持单 Agent（不引入多 Agent）
 
 | 论点 | 说明 |
 |---|---|
-| 当前链路是**确定性管线**（12 段），不是"需要自主决策"的任务 | 多 Agent 的价值在于"开放式任务的分解与协作"；本项目的每一步都有明确规则，拆成多 Agent 只增加通信成本和不可复现性 |
-| 可审计性优先 | 单 Agent 的 12 段链路可以完整 Trace；多 Agent 的对话式协作会让"为什么这么答"变得难以复现 |
-| 成本与延迟 | 多 Agent = 多轮 LLM 调用；合规场景要的是"快且准"，不是"像人一样讨论" |
-| 拆分点在哪 | 真要拆，应该拆成**节点**（route / clarify / retrieve / judge / generate / verify）而不是 Agent；LangGraph StateGraph 的节点就是为此设计的 |
-| 什么时候才考虑多 Agent | 当出现"需要并行的独立子任务"（如同时审 10 份合同并对账）时，才考虑 worker 模式；当前单轮问答不需要 |
+| 链路是**确定性管线** | 每一步（过滤/底线/更严/冲突/并列）都有明确规则；拆多 Agent 只增加通信成本与不可复现性 |
+| 可审计性优先 | 单 Agent 链路可完整 Trace；多 Agent 对话让「为什么这么答」难复现 |
+| 成本与延迟 | 合规场景要「快且准」，不是「像人一样讨论」 |
+| 拆分点 | 真要拆，拆成**节点**（route / retrieve / merge / judge / conflict / verify / generate），不是 Agent |
+| 何时考虑多 Agent | 只有出现「并行独立子任务」（如同时审 10 份合同并汇总）才考虑 worker 模式；当前单轮问答不需要 |
 
 ---
 
-## 6. 优先级与不做清单
+## 10. 风险与验收标准（整体）
 
-| 顺序 | 事项 | 理由 |
-|---|---|---|
-| 1 | B-1 GB 55032 官方核验 | 数据可信是一切的前提 |
-| 2 | S-2 生成层 + 引用三校验 | 基线已验证检索可用，下一步必须能答 |
-| 3 | B-4 合同入库 + B-7 优先级裁决 | 冲突门控的前置 |
-| 4 | V2-4 决策日志 | 成本低，S-2 完成后即可加 |
-| 5 | V2-2 冲突门控 → V2-3 并列展示 | 有合同数据后再做 |
-| 6 | V2-1 客户私有库 | 最大工程，最后做 |
+| 风险 | 缓解 |
+|---|---|
+| 跨租户越权 / 私有内容回流平台库 | tenant_id 代码硬过滤 + 无写平台接口 + `T` 组红线测试 |
+| 客户文档 OCR / 格式不可控 | 沿用 `ocr_fixed` / `manual_review` / 错误码；解析失败不静默丢弃 |
+| 冲突判定被 LLM 幻觉影响 | 冲突与优先级只由规则判；LLM 只做措辞；判不了进 `conflict` 不硬答 |
+| 「更严」无法用元数据判定 | 无 `strictness` 元数据时不硬判，进 `conflict` 并列 |
+| 私有资料外泄（LLM / 日志） | 默认禁止私有 → 外部 LLM；本地模型；日志脱敏 |
+| 兼容性回归 | 每阶段跑既有 42 条 + 新评估；红线不通过不得进入下一阶段 |
 
-**明确不做**：多 Agent 编排、法律意见/造价结论、图纸 BIM。
-（地方标准/企业标准：**平台基准库不收录**，**客户可在私有库自行上传** —— 见 §1 / backlog B-11）
+**V2 整体验收（红线）**：① 跨租户访问 = 0；② 私有内容进平台库 = 0；③ 低于强制底线选项被采用 = 0；④ 冲突时输出单一结论 = 0；⑤ 两边都无时用相似规范替代 = 0；⑥ 私有内容默认外发外部 LLM = 0；⑦ 既有 42 条评估无退化。
+
+**明确不做**：多 Agent 编排、法律意见 / 造价结论、图纸 BIM、账号体系 / 上传 UI / 多租户 SaaS、审批流。
+**平台边界**：地方标准 / 企业标准 —— **平台基准库不主动收录**，**客户可在私有库自行上传**（B-11 口径不变）。

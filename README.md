@@ -88,9 +88,9 @@
 | C5 裁决 | `eval/c5_cases.json` 10 条，规则代码裁决 **10/10**（1 条 R4-tie → pending_v2，不硬答） |
 | 规则 | R1 强制底线（合同可更高不可更低）、R2 1.5 优先顺序、R2b 专用>通用、R3 推荐标准未约定不约束、R4 同类最新签署 |
 | LLM | `LLMClient`（OpenAI-compatible，环境变量 `LLM_BASE_URL/LLM_API_KEY/LLM_MODEL`）+ `MockLLMClient`；只做语言层改写，生成后仍过数值/条文号校验，失败回退模板 |
-| 官方核对 | SAMR 合同示范文本库 DOCX 核对 7 条（通用 1.5 / 15.2.1 / 15.2.2 / 15.3.1 / 1.1.1.1、专用 1.5 / 15.2）全部一致；其余 408 条未逐条核验 → `docs/corpus_verification.md` |
+| 官方核对 | SAMR 合同示范文本库 DOCX 核对 7 条（后续 C-24 扩至 13 条）全部一致；其余 **402 条**未逐条核验 → `docs/corpus_verification.md` |
 
-未做（保持单 Agent，本轮不做）：V2 客户私有库/多租户/完整冲突门控/并列客户选择；合同语料尚未建检索评估集（C5 之外）。
+未做（保持单 Agent，本轮不做）：V2 客户私有库/多租户/完整冲突门控/并列客户选择（V2 Phase 0 设计见 `docs/gap_analysis.md`）；合同问答评估集 B-25 已建（10 条，见 S-3.2）。
 
 ### S-3.2（2026-12-14）：LLM live 入口 + B-25 合同问答评估
 
@@ -105,7 +105,7 @@
 | 范围锁定 | C5 规则层只出独立裁决报告，**不接入 pipeline**；完整冲突门控 / 并列客户选择 = V2（B-26 明确为 V2） |
 | B-24 扩展 | SAMR 官方 DOCX 核对扩到 **13 条**（C5 + B-25 用到的全部条款），其余 402 条仍标未核验 → `docs/corpus_verification.md` |
 
-**下一步**：S-3.2 收尾完成（B-17 live 已通过，2026-12-14，model=`deepseek-flash`）；V2（客户私有库、冲突门控/并列选择）待指令，未开始
+**下一步**：S-3.2 收尾完成（B-17 live 已通过，2026-12-14，model=`deepseek-flash`）；**V2 Phase 0 设计已定稿**（`docs/gap_analysis.md`），待用户确认后进入实现（P1 租户骨架）
 
 ---
 
