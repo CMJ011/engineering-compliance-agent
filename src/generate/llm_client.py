@@ -2,9 +2,9 @@
 """OpenAI-compatible LLM client —— 只做语言层改写，不裁决优先级、不改引用/数字。
 
 配置（系统环境变量或仓库根目录 .env；优先级：显式入参 > 系统环境变量 > .env）：
-    LLM_BASE_URL   例如 https://api.example.com/v1（本地 Ollama 如 http://localhost:11434/v1）
+    LLM_BASE_URL   例如 https://api.deepseek.com（本地 Ollama 如 http://localhost:11434/v1）
     LLM_API_KEY    本地 Ollama 可留空
-    LLM_MODEL      例如 deepseek-chat / qwen2.5:7b
+    LLM_MODEL      例如 deepseek-flash（备选 deepseek-v4-pro）/ qwen2.5:7b
     USE_LLM        true/1 开启语言层改写（默认 False：模板基线）
 
 安全：不打印、不记录密钥；不得复用 Hermes 自身凭证；.env 不入 Git。

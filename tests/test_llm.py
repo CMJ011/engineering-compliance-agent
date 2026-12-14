@@ -103,9 +103,13 @@ class TestLLMClient(unittest.TestCase):
 
     def test_env_example_has_placeholders_only(self):
         t = (ROOT / ".env.example").read_text(encoding="utf-8")
-        self.assertIn("LLM_BASE_URL=", t)
+        self.assertIn("LLM_BASE_URL=https://api.deepseek.com", t)
+        self.assertIn("LLM_MODEL=deepseek-flash", t)
+        self.assertIn("deepseek-v4-pro", t)
         self.assertIn("replace-with-your-key", t)
         self.assertIn("USE_LLM=false", t)
+        self.assertNotIn("api.example.com", t)
+        self.assertNotIn("deepseek-chat", t)
         gi = (ROOT / ".gitignore").read_text(encoding="utf-8")
         self.assertIn(".env", gi.splitlines())
 
