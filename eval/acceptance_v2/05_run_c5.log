@@ -1,0 +1,40 @@
+# S-3 C5 报告：条款冲突裁决（规则代码，未接 LLM）
+
+- 评估集：`eval/c5_cases.json`（vv0.1，10 条）
+- 裁决器：`src/adjudicate/rules.py`（依据 GF-2017-0201 通用条款 1.5；纯规则，无 LLM）
+- 文件优先级核对（常量 vs 1.5 原文顺序）：True
+- 项目侧文件均为**合成（synthetic）**，不冒充示范文本原文
+
+## 汇总
+
+| 指标 | 值 | 结论 |
+|---|---|---|
+| C5 用例数 | 10 | — |
+| expected == actual（status + winner + rule） | **10/10** | PASS |
+| pending_v2（规则无法判定，不硬答） | 1 | — |
+
+## 逐条 expected / actual
+
+| id | 场景 | expected 状态 | expected 胜出 | expected 规则 | actual 状态 | actual 胜出 | actual 规则 | 结果 |
+|---|---|---|---|---|---|---|---|---|
+| C5-01 | 协议书 vs 通用条款：协议书约定质量保证金预留方式 | decided | SYNTH-C5-01#协议#六 | R2-priority-order | decided | SYNTH-C5-01#协议#六 | R2-priority-order | PASS |
+| C5-02 | 专用 vs 通用：专用条款约定质量保证金用工程款预留 | decided | SYNTH-C5-02#专用#15.3.1 | R2b-special-over-general | decided | SYNTH-C5-02#专用#15.3.1 | R2b-special-over-general | PASS |
+| C5-03 | 底线 vs 约定：专用条款取消主控项目，低于强制规范 | decided | GB55032-2022#4.2.2 | R1-mandatory-floor | decided | GB55032-2022#4.2.2 | R1-mandatory-floor | PASS |
+| C5-04 | 合同高于强制规范：专用条款加重检验批合格要求 | decided | SYNTH-C5-04#专用#4.2.2 | R1-contract-stricter | decided | SYNTH-C5-04#专用#4.2.2 | R1-contract-stricter | PASS |
+| C5-05 | 合同 vs 推荐性标准：未约定采用 GB 50300 表 3.0.9 时按合同 | decided | SYNTH-C5-05#专用#12.3.1 | R3-rec-nonbinding | decided | SYNTH-C5-05#专用#12.3.1 | R3-rec-nonbinding | PASS |
+| C5-06 | 事后补充协议：后签的补充协议变更预付款比例 | decided | SYNTH-C5-06#补充协议#一 | R4-latest-signed | decided | SYNTH-C5-06#补充协议#一 | R4-latest-signed | PASS |
+| C5-07 | 专用 1.5 改顺序：当事人另行约定文件优先顺序 | decided | SYNTH-C5-07#专用#1.5 | R2b-special-over-general | decided | SYNTH-C5-07#专用#1.5 | R2b-special-over-general | PASS |
+| C5-08 | 中标通知书 vs 专用条款：保证金比例不一致 | decided | SYNTH-C5-08#中标通知书 | R2-priority-order | decided | SYNTH-C5-08#中标通知书 | R2-priority-order | PASS |
+| C5-09 | 图纸 vs 已标价工程量清单：混凝土强度等级不一致 | decided | SYNTH-C5-09#图纸#结构-03 | R2-priority-order | decided | SYNTH-C5-09#图纸#结构-03 | R2-priority-order | PASS |
+| C5-10 | 规则无法判定：同类型同日签署的两份专用条款补充约定冲突 | pending_v2 | — | R4-tie | pending_v2 | — | R4-tie | PASS |
+
+## Decision Trace（译出依据 + 原文引用）
+
+### C5-01 协议书 vs 通用条款：协议书约定质量保证金预留方式
+
+- 规则：`R2-priority-order` → 状态 `decided`
+  - [skipped] R1-mandatory-floor：无强制性工程建设规范候选
+  - [skipped] R3-rec-nonbinding：无推荐性标准候选
+  - [skipped] R4-latest-signed：无同类同编号的重复候选
+...
+C5 pass 10/10 -> F:\engineering-compliance-agent\eval\day3_c5_report.md

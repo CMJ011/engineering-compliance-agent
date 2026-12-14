@@ -140,3 +140,19 @@ RC: False below_mandatory_floor ['GB55032-2022#4.2.2'] not_provided
 - **V2 P1~P4 全部完成**，全部验收命令可通过（236 tests / C5 10/10 / C5-tenant 14/14 / 标准 22 条与 B-25 无退化）。
 - 隐私默认安全：租户私有内容在默认配置下**不会**外发外部 LLM（含独立 CLI），日志/异常/决策日志已脱敏。
 - 诚实口径：本系统是「特定领域、可追溯、可复现」的合规问答 Agent，不宣称超越通用模型，也不宣称「语义正确率 100%」；缺口见 §6 与 `docs/backlog.md`。
+
+---
+
+## 8. 最终验收留档（V2 冻结轮，2026-12-14）
+
+- 最终验收输出（原始日志）：`eval/acceptance_v2/`
+  - `01_unittest.log`（236 tests OK）
+  - `02_run_baseline.log`（索引 538；hit@8 14/14）
+  - `03_run_s2.log`（schema 22/22；引用集合 14/14；L1 形式 22/22；required_facts 14/14）
+  - `04_run_b25.log`（gate 10/10；hit@8 10/10；首条 9/10；required_facts 10/10）
+  - `05_run_c5.log`（C5 pass 10/10 —— 独立规则层，不代表「新冲突 UI 已覆盖 C5」）
+  - `06_run_c5_tenant.log`（C5-tenant 14/14）
+  - `exit_codes.txt`（全部 exit=0）
+- 演示脚本与完整输出：`tools/demo_v2.py` → `eval/demo_v2_transcript.txt`（synthetic 租户 `demo-acme`，覆盖：两库检索 / 甲方要求优先 / 只验收一般项目拒绝 / 合同四态 / 冲突选择 `--resolve` + JSONL 决策日志 / 隐私默认阻止）
+- 数据缺口单独记录：`docs/known_data_gaps.md`（V2-22 数值型强制基线、B-1 GB55032 未逐条官方核验、B-24 GF 402 条未核、V2-19 人工标记、P4 未重跑 LLM live、5 条平台标注、576 平台 chunk）
+- 本轮冻结约束：不加新功能、不开始 P5、不改强制底线/甲方要求判定与引用校验逻辑。
