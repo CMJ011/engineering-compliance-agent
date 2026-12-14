@@ -12,6 +12,8 @@ import math
 import pathlib
 import re
 
+from src.tenancy.registry import PLATFORM, tenant_dir, validate_tenant_id
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLAUSE_FILES = [
     ROOT / "data" / "parsed" / "GB50300-2013.clauses.jsonl",
@@ -37,38 +39,60 @@ def tokenize(text):
     return out
 
 
-def _normalize(c):
-    """补 source_type：规范标准 standard / 合同示范文本 contract_template。"""
+def _normalize(c, tenant_id):
+    """补 source_type / 强制 tenant_id 校验（V2 Phase 1）。"""
     if "source_type" not in c:
         c["source_type"] = "contract_template" if c.get("doc_id") == "GF2017" else "standard"
+    tid = c.get("tenant_id")
+    if tid is None:
+        c["tenant_id"] = tenant_id
+    elif tid != tenant_id:
+        raise ValueError("tenant mismatch: chunk %s has tenant_id=%r, expected %r"
+                         % (c.get("chunk_id"), tid, tenant_id))
+    st = str(c.get("source_type", ""))
+    if tenant_id == PLATFORM:
+        if st.startswith("client_"):
+            raise ValueError("platform chunk must not be client_*: %s" % c.get("chunk_id"))
+    else:
+        if not st.startswith("client_"):
+            raise ValueError("private chunk must be client_*: %s" % c.get("chunk_id"))
     return c
 
 
-def load_support_corpus():
-    """全部 chunk（含 front_matter 公告），用于「支持性引用」与校验，不进 BM25 索引。"""
+def _read_jsonl(files, tenant_id):
     docs = []
-    for f in CLAUSE_FILES:
+    for f in files:
         for line in f.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
-            c = json.loads(line)
-            if c.get("is_explanation"):
-                continue
-            docs.append(_normalize(c))
+            docs.append(_normalize(json.loads(line), tenant_id))
     return docs
 
 
-def load_corpus():
-    docs = []
-    for f in CLAUSE_FILES:
-        for line in f.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            c = json.loads(line)
-            if c.get("is_explanation") or c.get("is_front_matter"):
-                continue
-            docs.append(_normalize(c))
-    return docs
+def _tenant_files(tenant_id):
+    base = tenant_dir(tenant_id) / "parsed"
+    if not base.exists():
+        return []
+    return sorted(base.glob("*.clauses.jsonl"))
+
+
+def load_support_corpus(tenant_id):
+    """该租户可见的全部 chunk（含 front_matter 公告），用于「支持性引用」与校验，不进 BM25。
+
+    tenant_id 必填：platform 读平台库；其它读 tenants/<id>/parsed（强制过滤，不存在「全量加载」）。
+    """
+    validate_tenant_id(tenant_id, allow_platform=True)
+    files = list(CLAUSE_FILES) if tenant_id == PLATFORM else _tenant_files(tenant_id)
+    docs = _read_jsonl(files, tenant_id)
+    return [c for c in docs if not c.get("is_explanation")]
+
+
+def load_corpus(tenant_id):
+    """该租户可检索的正文 chunk（排除条文说明、front_matter）；tenant_id 必填。"""
+    validate_tenant_id(tenant_id, allow_platform=True)
+    files = list(CLAUSE_FILES) if tenant_id == PLATFORM else _tenant_files(tenant_id)
+    docs = _read_jsonl(files, tenant_id)
+    return [c for c in docs if not (c.get("is_explanation") or c.get("is_front_matter"))]
 
 
 class BM25Index:

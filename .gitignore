@@ -9,3 +9,7 @@ data/raw/*.doc
 data/raw/*.docx
 data/parsed/*.raw.txt
 data/parsed/*.chapters.json
+
+# V2 租户私有数据与运行时日志（不入 Git）
+tenants/
+data/runtime/

@@ -14,7 +14,7 @@ OUT = ROOT / "eval" / "day1_baseline.md"
 
 
 def main():
-    docs = load_corpus()
+    docs = load_corpus("platform")
     idx = BM25Index(docs)
     data = json.loads(CASES.read_text(encoding="utf-8"))
     cases = data["cases"]

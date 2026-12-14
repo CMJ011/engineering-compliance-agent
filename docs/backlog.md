@@ -56,6 +56,11 @@
 | V2-8 | 隐私：私有资料**默认不发外部 LLM**；显式开关或本地模型 | 设计定稿（P4） |
 | V2-9 | 评估扩展 **C5-tenant**（客户规范 vs 平台规范 8~10 条）+ **T 组**（租户隔离 ≥5）+ **P 组**（隐私 ≥4） | 设计定稿（P2~P4） |
 | V2-10 | 最小实现边界：本地目录租户；不做账号体系 / 上传 UI / 多租户 SaaS | 设计定稿 |
+| V2-11 | schema v2 增字段：`requirement_key`、结构化 `strictness`（direction/value/unit/condition 或 ordinal + source manual/synthetic/rule；缺失 → conflict，不硬判）、`issuer`、`scope`、`duplicate_of`/`duplicate_status` | 设计定稿；**P1 平台库已回填**（strictness/requirement_key 回填为 null） |
+| V2-12 | **R0 可采性规则**：R0-1 强制底线；R0-2 推荐/地方/企业标准仅被合同/设计/主管部门明确采用或依规适用才作约束（否则 advisory）；R0-3 企业标准未纳入合同 → advisory/进 conflict；R0-4 失效/未核验/不适用 → 排除或 conflict；R0-5 同标准同版本平台优先、客户副本标 duplicate；R0-6 版本冲突 → conflict；R0-7 strictness 缺失 → conflict | 设计定稿（P2 实现） |
+| V2-13 | 租户安全与生命周期：`tenant_id` 白名单 `[a-z0-9_-]{1,32}`、禁止私有租户用 `platform`、路径穿越防护、`tenants/` 与 `data/runtime/decisions/` 进 `.gitignore`、删除租户命令 | **P1 已实现（C-30）** |
+| V2-14 | MVP 输入范围：文本层 PDF/docx/txt/JSONL；扫描件 OCR 不做，失败进 manual_review | 设计定稿 |
+| V2-15 | 评估扩展用例：C5-tenant 10~12（含未入合同更严企业标准/重复副本/旧版/底线/无 strictness/版本冲突）；T 组 ≥7（非法 id/穿越/删除/跨租户）；P 组 ≥5（默认不外发/显式开关/私有内容不入 LLM 请求/日志脱敏） | 设计定稿；**T 组已建（P1，tests/test_v2_tenancy.py 11 条）** |
 
 ### V2 实施阶段（待确认）
 
@@ -145,3 +150,12 @@
 |---|---|---|
 | C-27 | **V2 Phase 0 设计** | `docs/gap_analysis.md` 重写为 V2 最小可演示方案：两库模型 / 检索规则 / 冲突处理 / schema v2 字段 / 评估扩展（C5-tenant、T 组、P 组）/ 最小实现边界 / 接口变更 / P1~P4 计划 / 风险与红线；**只设计不改代码，等确认** |
 | C-28 | 文档清理 | README 删除「合同语料尚未建检索评估集」（B-25 已建 10 条）；backlog B-24 口径统一为 **13/402**（废除 7/408）；V2 表替换为 Phase 0 定稿表 |
+
+## V2 Phase 1 已关闭（2026-12-14）
+
+| ID | 事项 | 结果 |
+|---|---|---|
+| C-29 | **Phase 0 设计补充** | `docs/gap_analysis.md` 增：schema v2 `requirement_key/strictness(结构化)/issuer/scope/duplicate_of/duplicate_status`；**R0 可采性规则**（R0-1~R0-7）；租户安全与生命周期；**MVP 输入范围写死**（文本层 PDF/docx/txt/JSONL，OCR 不做）；C5-tenant/T/P 用例扩展 |
+| C-30 | **V2 P1 租户骨架** | 新增 `src/tenancy/registry.py`（tenant_id 白名单 `[a-z0-9_-]{1,32}`、禁私有 `platform`、路径穿越防护、create/list/delete）；`load_corpus(tenant_id)`/`load_support_corpus(tenant_id)` 必填强制过滤；平台库禁止 `client_*` / 私有库必须 `client_*` / 跨租户 chunk 报错；`tools/backfill_schema_v2.py` 回填 576 条平台 chunk；`tools/tenant_admin.py` CLI；`.gitignore` 加 `tenants/` 与 `data/runtime/`；`tests/test_v2_tenancy.py` 11 条（跨租户/平台误收/非法 id/穿越/删租户后不可检索/字段枚举）；122 tests 全绿 |
+
+> P1 通过前不做 P2~P4；当前停在 P1，等确认后进入 P2（两库检索合并 + R0 可采性规则 + C5-tenant）。

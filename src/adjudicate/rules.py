@@ -169,7 +169,7 @@ def adjudicate(case):
 
 def verify_priority_order():
     """核对 1.5 条文顺序与 PRIORITY_ORDER 一致（防常量与原文漂移）。"""
-    docs = {c["chunk_id"]: c for c in load_support_corpus()}
+    docs = {c["chunk_id"]: c for c in load_support_corpus("platform")}
     t = docs[DOC15]["text"]
     pos = []
     for r, k, lbl in PRIORITY_ORDER:

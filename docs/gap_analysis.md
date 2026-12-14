@@ -20,6 +20,8 @@
 | 冲突 | 规则能判自动判（复用 C5 rules）；判不了 → `gate=conflict` 并列展示 → 客户选择 → 决策日志 | LLM 判优先级；低底线选项「仅供参考」放行 |
 | 披露 | 每条候选带 标准号/版本/条款/发布机关/生效日期/适用范围/效力层级/来源 | — |
 | 隐私 | 客户私有内容**默认不发给外部 LLM**；需显式开启或用本地模型 | 默认把私有资料外发；复用 Hermes 自身模型凭证 |
+| 输入 | 文本层 PDF / docx / txt / JSONL；扫描件 OCR 不做，失败进 `manual_review` | 扫描件 OCR、图片 / 图纸识别 |
+| 安全 | `tenant_id` 白名单 `[a-z0-9_-]`、禁止私有租户用 `platform`、路径穿越防护；删除租户即不可检索 | 账号体系 / 权限后台 / 多租户 SaaS |
 | 评估 | C5 扩展到「客户规范 vs 平台规范」冲突；租户隔离与隐私测试为红线 | 完整合同审查 / 法律意见 / 造价结论 |
 
 ---
@@ -31,6 +33,8 @@
 | **现状** | 只有一份全局语料（规范 124 + 合同示范文本 414 进索引；公告/说明在 support corpus），**没有 tenant 概念**；`source_type` 只有 `standard` / `contract_template` |
 | **V2 目标** | 每个 chunk 必带 `tenant_id`：平台基准库 `tenant_id="platform"`，客户私有库 `tenant_id="<tenant>"`。客户可上传：地方标准（DBJ 等）、企业标准（Q/ 等）、客户合同（含专用条款）、施工组织设计、验收记录等 |
 | **隔离红线** | ① 检索/读取**必须带 tenant_id 过滤**（代码硬约束，不是提示词）；② **客户规范只进私有库**，默认不并入平台公共库、不跨客户可见；③ 写平台库的接口在 V2 不存在（从接口层关闭回流） |
+| **租户安全与生命周期** | ① `tenant_id` 仅允许 `^[a-z0-9_-]{1,32}$`；② **私有租户禁止使用 `platform`**（保留给平台基准库）；③ 路径必须落在 `tenants/<id>/` 内（`resolve()` 后校验前缀，防 `../` 穿越）；④ `tenants/` 与 `data/runtime/decisions/` 加入 `.gitignore`；⑤ 提供**删除租户命令**：删 `raw/parsed/index/logs`（含决策日志）后该租户**不可检索**；⑥ 平台库加载器遇到 `tenant_id != platform` 直接报错；私有库加载器遇到非本租户 chunk 直接报错 |
+| **MVP 输入范围（写死）** | 仅文本层 `PDF` / `docx` / `txt` / `JSONL`；**扫描件 OCR 不做**；解析失败进 `manual_review` 并给错误码（不静默丢弃） |
 | **最小实现** | 本地目录 `tenants/<tenant_id>/raw/` 放文件 → 按文档类型选解析器（标准条文 / 合同条款 / 施组）→ 产物写 `tenants/<tenant_id>/parsed/*.clauses.jsonl`（不进平台 `data/parsed/`）；失败进 `manual_review` 列表并给出错误码 |
 | **数据布局** | `data/parsed/*.jsonl`（平台）与 `tenants/<id>/parsed/*.jsonl`（私有）分开存放；加载器只接受 `tenant_id` 参数，不存在「全量加载」入口 |
 | **验收（红线）** | 跨租户读取/检索命中 = **0**；私有内容出现在平台库 = **0 条**；删除租户后其 chunk 与日志全部不可检索 = 0 残留 |
@@ -46,6 +50,18 @@
 4. **同等适用下取更严**：同一事项（可对齐的 `clause_no` / 主题）两库都覆盖时，取更严的一方；更严的判定由**显式元数据/规则**给出，不由 LLM 推断（无元数据 → 进入 §3 冲突并列，不硬判）。
 5. **缺口互补**：两库覆盖的条项不同 → 合并成完整清单（各条保留出处），不互相覆盖。
 6. **两边都无 → 拒答（fallback）**：**不得用相似规范替代**（例如缺 DBJ 条文时，不能拿国标相似条文冒充地方标准结论）。
+
+### 2.1 R0 可采性规则（任何候选在合并/更严之前先过；规则确定性）
+
+| 规则 | 内容 |
+|---|---|
+| **R0-1 强制底线** | `authority_level=mandatory_engineering_code`（GB 55032 等强制性工程建设规范）始终有效；任何库、任何约定都不得低于底线 |
+| **R0-2 约束力来源** | 推荐性国标 / 地方标准 / 企业标准**只有被合同、设计文件或主管部门明确采用（`contract_included=true` 或 `adopted_by`）或依规适用时才作约束性依据**；否则为 `advisory`（参考），**不自动胜出** |
+| **R0-3 企业标准未纳入合同** | 客户企业标准未纳入合同 → `advisory`，不能自动压过平台标准/合同约定；要胜出必须走 `conflict` 并列 + 客户选择 |
+| **R0-4 排除条件** | `status != in_force`（过期/被替代）、`verification_status=unverified/manual_review`、`jurisdiction` 不适用 → 排除出候选（不得静默采用）；若用户明确追问该条，则进 `conflict` 并标原因 |
+| **R0-5 同标准同版本重复** | 同一标准号 + 同一版本同时存在于平台库与私有库 → **平台优先**（平台为权威文本）；客户副本标 `duplicate_of=<平台 chunk_id>`、`duplicate_status=duplicate`，不进入并列候选 |
+| **R0-6 版本冲突** | 同标准号不同版本、无法按 `effective_from`/`status` 判定现行有效版本 → `conflict`（两版并列 + 日期），不硬判 |
+| **R0-7 strictness 缺失** | 两库同事项需要比较「更严」但任一方无结构化 `strictness` → **不硬判，进 `conflict`** |
 
 | 项 | 内容 |
 |---|---|
@@ -86,8 +102,15 @@
 | `contract_included` | bool | `true/false` | 合同是否约定采用该标准/条文（推荐性标准只有被约定采用才约束合同） |
 | `verification_status` | enum | `verified` / `unverified` / `manual_review` | 来源核验状态（沿用 B-24 / `verified`） |
 | `binding_status` | enum | `mandatory` / `recommended` / `template` / `client_binding` | 强制 / 推荐 / 示范文本模板 / 客户合同约定 |
+| `requirement_key` | string / null | 如 `concrete_strength_grade`、`defect_liability_period` | 跨库同事项对齐键；`null` = 未标注 → **不做更严比较，进 conflict** |
+| `strictness` | object / null | `{direction: "min"|"max"|"exact", value: number, unit: string, condition: string, source: "manual"|"synthetic"|"rule"}` **或** `{ordinal: int, source: ...}` | **结构化严格度**；无 `strictness` → conflict 不硬判；`source` 记录来源（人工/合成/规则） |
+| `issuer` | string | 如 `住房和城乡建设部` / `广东省住房和城乡建设厅` / `<企业名>` | 发布机关（并列展示必填） |
+| `scope` | string | 如 `全国·建筑工程` / `广东省·房屋建筑` / `项目专用` | 适用范围描述（与 `jurisdiction` 配合，并列展示必填） |
+| `duplicate_of` | string / null | 权威副本的 chunk_id | R0-5：同标准同版本时指向平台 chunk |
+| `duplicate_status` | enum | `original` / `duplicate` / `unknown` | R0-5 去重状态 |
 
-现有字段保留：`chunk_id, doc_id, doc_version, doc_title, part, hierarchy, clause_no, title, clause_type, text, is_front_matter, source, binding_note, paired_*`。
+`strictness` 方向语义在实现中固定：`direction="min"` 表示数值越大越严（如 合格点率 ≥ 95%）；`direction="max"` 表示数值越小越严（如 缺陷责任期 ≤ 24 个月）；`ordinal` 越小越严且必须带 `source`。
+**现有字段保留**：`chunk_id, doc_id, doc_version, doc_title, part, hierarchy, clause_no, title, clause_type, text, is_front_matter, source, binding_note, paired_*`。
 约定：`tenant_id != "platform"` 的 chunk 的 `source_type` 必须为 `client_*`；`tenant_id == "platform"` 的 chunk 不得出现 `client_*`（测试断言）。
 
 ## 5. 评估扩展与必备测试
@@ -95,15 +118,16 @@
 | 评估 | 内容 | 数量 | 验收 |
 |---|---|---|---|
 | 既有回归 | 标准 22 条（cases_v0）+ B-25 合同 10 条 + C5 10 条 | 42 | 无退化（hit@8 14/14、gate 22/22、L1 22/22、required_facts 14/14；B25 10/10；C5 10/10） |
-| **C5-tenant** | 客户地方标准 vs 平台国标（同等适用取更严 / 互补 / 拒答）、客户企业标准低于强制底线（不可采用）、客户合同 vs 平台标准、客户施组 vs 标准 | 8~10 | 规则能判的 100% 口径正确；判不了的 100% 进 `conflict`（不得硬答）；低于底线 100% 标 `admissible=false` |
-| **T（租户隔离）** | 跨租户读取/检索、平台库误收私有 chunk、删除租户残留、私有 chunk 是否可被平台题召回 | ≥5 | 全部 = 0 命中 / 0 残留（红线） |
-| **P（隐私）** | 默认不调用外部 LLM（mock 断言调用 0 次）；显式开关才调用；日志中密钥/PII 脱敏 | ≥4 | 默认外发次数 = 0（红线） |
+| **C5-tenant** | 10~12 条：客户地方标准 vs 平台国标（同等适用取更严 / 互补 / 拒答）；**未纳入合同的更严企业标准只作 advisory / 进 conflict**；客户**旧版/被替代**标准；客户**重复副本**（同标准同版本 → 平台优先、标 duplicate）；**低于强制底线不可选**；**无 strictness → conflict**；版本冲突无法判 → conflict | 10~12 | 规则能判的 100% 口径正确；判不了的 100% 进 `conflict`（不得硬答）；低于底线 100% 标 `admissible=false`；重复副本 0 进入并列 |
+| **T（租户隔离）** | 跨租户读取/检索、平台库误收私有 chunk、**非法 tenant_id（大写 / `platform` / 空格 / 超长）**、**路径穿越 `../`**、**删除租户后不可检索**、私有 chunk 是否可被平台题召回 | ≥7 | 全部 = 0 命中 / 0 残留；非法 id 与穿越 100% 拒绝（红线） |
+| **P（隐私）** | 默认不调用外部 LLM（mock 断言调用 0 次）；显式开关才调用；**私有库内容不进入外部 LLM 请求体**；日志中密钥/PII 脱敏 | ≥5 | 默认外发次数 = 0（红线） |
 
 评估位置：`eval/c5_tenant_cases.json`、`tests/test_v2_tenancy.py`、`tests/test_v2_privacy.py`（Phase 1~3 落地时建；Phase 0 只设计）。
 
 ## 6. 最小实现边界（Phase 0 明确不做）
 
 - **本地目录模拟租户**：`tenants/<tenant_id>/raw|parsed`；不做账号体系 / 登录 / 权限后台 / 上传 UI / 多租户 SaaS。
+- **MVP 输入范围（写死）**：文本层 `PDF` / `docx` / `txt` / `JSONL`；**扫描件 OCR 不做**；解析失败进 `manual_review` 并给错误码（不静默丢弃）。
 - 上传入口先用 CLI / 本地目录投放；解析失败进 `manual_review` 并可定位错误码。
 - **隐私**：客户私有库内容**默认不发给外部 LLM**；需显式开启（如 `ALLOW_EXTERNAL_LLM_FOR_PRIVATE=true`，默认 false）或改用本地模型（Ollama，`is_local_url` 已支持，无 key）。
 - 密钥仍只由用户本机 `.env` 配置，不记录、不入库、复用 Hermes 凭证继续禁止。
@@ -129,7 +153,7 @@
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
-| **P1 租户骨架** | chunk v2 字段回填（`tenant_id="platform"`、`version`、`mandatory`、`contract_included`、`verification_status`、`binding_status`）；`tenants/<id>/` 目录 + 加载器 tenant 强制过滤；隔离测试骨架 | 既有 42 条评估不退化；新增 `T` 组：跨租户读取/检索 = 0、平台库无 `client_*`；私有目录不存在时行为不变 |
+| **P1 租户骨架** | chunk schema v2 回填（`tenant_id="platform"` + `version/mandatory/contract_included/verification_status/binding_status/issuer/scope/requirement_key/strictness/duplicate_of/duplicate_status`）；`tenants/<id>/` 目录 + 租户管理（`tenant_id` 校验 / 创建 / 删除）；`load_corpus(tenant_id)`、`load_support_corpus(tenant_id)` **强制过滤**；`tenants/` 与 `data/runtime/decisions/` 进 `.gitignore`；T 组测试 | 既有 42 条评估不退化；T 组（≥7）：跨租户读取/检索 = 0、平台库无 `client_*`、非法 id 与路径穿越 100% 拒绝、删租户后不可检索；**P1 通过前不做 P2~P4** |
 | **P2 两库检索合并** | `search_libraries` + `merge_candidates`（同时检索 → 适用性 → 强制底线 → 更严 → 互补 → 拒答）；平台不收录地方/企业标准 | **C5-tenant 8~10 条**；「两边都无 → fallback，不用相似替代」100%；旧评估不退化 |
 | **P3 冲突并列 + 客户选择 + 决策日志** | 冲突检测接入 pipeline 输出 `gate=conflict`；`options[]` 全字段（含 `admissible=false` 标不可采用）；选择写 JSONL 决策日志；C5 原 10 条在 V2 模式下继续通过 | 冲突时无单一结论（红线）；低于底线选项不可选（红线）；决策日志可按 `decision_id` 回放；C5 10/10 |
 | **P4 隐私开关 + 收尾** | 私有内容默认不外发 LLM（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE` 默认 false；本地 Ollama 放行）；脱敏日志；README/gap 同步；最终报告 | `P` 组测试：默认外部 LLM 调用 0 次（mock 断言）；显式开启才调用；密钥/ PII 不落日志；旧评估 + 新评估全绿 |

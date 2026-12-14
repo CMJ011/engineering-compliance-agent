@@ -120,8 +120,8 @@ class TestS2V04(unittest.TestCase):
         self.assertEqual(out2["gate"], "fallback")
 
     def test_announcements_in_support_not_in_bm25(self):
-        sup = {c["chunk_id"] for c in load_support_corpus()}
-        idx = {c["chunk_id"] for c in load_corpus()}
+        sup = {c["chunk_id"] for c in load_support_corpus("platform")}
+        idx = {c["chunk_id"] for c in load_corpus("platform")}
         self.assertIn("GB50300-2013#公告193号", sup)
         self.assertIn("GB55032-2022#公告117号", sup)
         self.assertNotIn("GB50300-2013#公告193号", idx)

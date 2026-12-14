@@ -8,7 +8,7 @@
 
 ## 当前状态
 
-**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`：llm_used=True · fallback=None · schema/check errors 空）；V2 未开始，待指令**
+**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`）；V2 Phase 0 设计定稿 + **P1 租户骨架完成**（tenant_id 强制过滤 / 租户管理 / 删除租户 / schema v2 回填 / T 组 11 条，122 tests）；P2~P4 未开始，待确认**
 
 | 产物 | 位置 | 说明 |
 |---|---|---|
@@ -105,7 +105,7 @@
 | 范围锁定 | C5 规则层只出独立裁决报告，**不接入 pipeline**；完整冲突门控 / 并列客户选择 = V2（B-26 明确为 V2） |
 | B-24 扩展 | SAMR 官方 DOCX 核对扩到 **13 条**（C5 + B-25 用到的全部条款），其余 402 条仍标未核验 → `docs/corpus_verification.md` |
 
-**下一步**：S-3.2 收尾完成（B-17 live 已通过，2026-12-14，model=`deepseek-flash`）；**V2 Phase 0 设计已定稿**（`docs/gap_analysis.md`），待用户确认后进入实现（P1 租户骨架）
+**下一步**：**V2 P1 租户骨架已完成**（C-29/C-30）；等确认后进入 P2（两库检索合并 + R0 可采性规则 + C5-tenant），P2~P4 尚未开始
 
 ---
 
@@ -150,8 +150,10 @@ engineering-compliance-agent/
 │  ├─ ingest/                   # parse_gb50300.py / parse_gb55032.py / parse_gf2017.py
 │  ├─ adjudicate/rules.py       # C5 条款冲突裁决（1.5 优先顺序/底线/专用优先，纯规则）
 │  ├─ generate/llm_client.py    # LLMClient（OpenAI-compatible）+ Mock，语言层改写
+│  ├─ tenancy/registry.py       # V2 P1：tenant_id 校验/白名单、本地租户目录、创建/删除
 │  ├─ retrieval/bm25.py         # BM25 + 元数据双路
 │  └─ generate/                 # schema.py（引用三校验）/ pipeline.py
+├─ tenants/                    # V2 私有租户目录（本地模拟，.gitignore 不入 Git）
 ├─ tests/
 └─ tools/
 ```
@@ -182,6 +184,11 @@ python tools/run_b25.py
 # LLM live 冒烟（默认不联网；加 --use-llm 或 USE_LLM=true 才请求）
 python tools/run_llm_smoke.py
 python tools/run_llm_smoke.py --use-llm
+
+# V2 P1 租户管理（本地目录模拟租户）
+python tools/tenant_admin.py list
+python tools/tenant_admin.py create acme
+python tools/tenant_admin.py delete acme
 
 # GF-2017-0201 官方发布版抽样核对（B-24）
 python tools/verify_gf2017_samr.py

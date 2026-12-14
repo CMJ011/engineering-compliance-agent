@@ -16,8 +16,8 @@ from src.retrieval.bm25 import load_corpus, load_support_corpus  # noqa: E402
 class TestContractIndex(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.docs = load_corpus()
-        cls.support = load_support_corpus()
+        cls.docs = load_corpus("platform")
+        cls.support = load_support_corpus("platform")
         cls.by_cid = {c["chunk_id"]: c for c in cls.support}
         cls.p = Pipeline()
         cls.cases = json.loads(

@@ -1,0 +1,56 @@
+# -*- coding: utf-8 -*-
+"""V2 Phase 1：租户管理 CLI（本地目录模拟租户；无账号体系）。
+
+用法：
+    python tools/tenant_admin.py list
+    python tools/tenant_admin.py create acme
+    python tools/tenant_admin.py paths acme
+    python tools/tenant_admin.py delete acme     # 删 raw/parsed/index/logs + 决策日志 → 不可检索
+"""
+import argparse
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src.tenancy.registry import (create_tenant, delete_tenant, list_tenants,  # noqa: E402
+                                  tenant_paths)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("list")
+    c = sub.add_parser("create")
+    c.add_argument("tenant_id")
+    d = sub.add_parser("delete")
+    d.add_argument("tenant_id")
+    p = sub.add_parser("paths")
+    p.add_argument("tenant_id")
+    a = ap.parse_args()
+    try:
+        if a.cmd == "list":
+            ts = list_tenants()
+            print("\n".join(ts) if ts else "(no tenants)")
+            return 0
+        if a.cmd == "create":
+            paths = create_tenant(a.tenant_id)
+            print("created:", a.tenant_id, "->", paths["base"])
+            return 0
+        if a.cmd == "paths":
+            for k, v in tenant_paths(a.tenant_id).items():
+                print("%-10s %s" % (k, v))
+            return 0
+        if a.cmd == "delete":
+            removed = delete_tenant(a.tenant_id)
+            print("deleted:", a.tenant_id, "(%d paths)" % len(removed))
+            return 0
+    except ValueError as e:
+        print("ERROR:", e)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
