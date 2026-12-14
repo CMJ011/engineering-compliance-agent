@@ -20,7 +20,7 @@
 | B-6 | 合同用语 ↔ 通用术语归一表 | 未做 | 50 条问法归一后 BM25 命中率 +15pp |
 | B-7 | 条款优先级裁决层 | **规则部分已完成（C-19）**：C5 10/10 通过，1 条 pending_v2；V2 冲突门控/并列选择仍待 V2 | — |
 | B-18 | 多条文汇总上限 8 条，答案偏长；展示层需要折叠/排序 | 当前整段输出 | 前端折叠；或答案只展示前 3 条 |
-| B-17 | 生成层 LLM 语言层改写 | **已完成（C-20 / C-22）**：`LLMClient` + `.env` + `USE_LLM` 开关 + 冒烟工具；语言层改写后再过数值/条号校验，失败回退模板 | 真实密钥由用户配置后 live 验证 |
+| B-17 | 生成层 LLM 语言层改写 | **已完成（C-20 / C-22 / C-26）**：`LLMClient` + `.env` + `USE_LLM` 开关 + 冒烟工具；语言层改写后再过数值/条号校验，失败回退模板；**live 通过（2026-12-14，model=deepseek-flash）** | 已关闭 |
 | B-9 | 规则表里 `clause_type=mandatory` 的判定口径 | 已加 `stale_authority` 失败码（文档），未实现代码 | 单测覆盖：说"5.0.8 是现行强条" → 判错 |
 | B-10 | C1-01/02/03/05 的首条命中（hit@1 64.3% 仍低） | 当前只有单路 BM25（2-gram 分词），无向量/混合 | 向量或同义映射后 hit@1 ≥ 80% |
 
@@ -91,7 +91,7 @@
 | B-21 | 合同语料进检索 | **已关闭（C-18）**：414 条进索引（总 538）+ source_type 域隔离；合同检索评估集仍待 B-25 | — |
 | B-22 | C5「条款冲突裁决」评估集 | **已关闭（C-19）**：`eval/c5_cases.json` 10 条（synthetic 标注）| — |
 | B-23 | 条款优先级裁决层 | **规则层已完成（C-19）**：`src/adjudicate/rules.py`；V2 冲突门控/并列客户选择未做 | 留给 V2 |
-| B-17 | LLM 接入 | **LLMClient + Mock 已接（C-20）**：环境变量配置，语言层改写后再过数值/条文号校验，失败回退模板；真实密钥待用户配置 | 配好 `.env` 后跑一次 live 验证 |
+| B-17 | LLM 接入 | **LLMClient + Mock 已接（C-20）**；**live 通过（C-26，2026-12-14，model=deepseek-flash）** | 已关闭 |
 | B-24 | 合同语料官方性核对 | **部分完成（C-21）**：SAMR 官方 DOCX 核对 7 条全一致（通用 1.5/15.2.1/15.2.2/15.3.1/1.1.1.1、专用 1.5/15.2）；其余 408 条未逐条核对，范围已写入 `docs/corpus_verification.md` | 需全量核对时再做 |
 
 ## S-3.1 已关闭（2026-12-14）
@@ -109,7 +109,7 @@
 |---|---|---|---|
 | B-25 | 合同问答评估集 | **已关闭（C-23）**：`eval/contract_cases_v0.json` 10 条；gate 10/10、hit@8 10/10、首条 9/10、L1 10/10、required_facts 10/10 | — |
 | B-26 | C5 与 pipeline 联动（冲突门控） | **范围锁定（2026-12-14）：属 V2，不接入 pipeline、不实现完整冲突门控/并列客户选择**；C5 只出独立裁决报告 `eval/day3_c5_report.md` | 留 V2 规划 |
-| B-17 | LLM live 验证 | 入口已就绪（C-22）：`.env` 解析 + `USE_LLM` 开关 + `tools/run_llm_smoke.py`；mock 测试全过；真实密钥待用户配置 | 配 `.env` 后跑 `python tools/run_llm_smoke.py --use-llm` |
+| B-17 | LLM live 验证 | **已关闭（C-26）**：2026-12-14 live 通过，model=deepseek-flash；`llm_used=True`、`fallback=None`、`schema_errors=[]`、`check_errors=[]`（未记录密钥） | — |
 
 ## S-3.2 已关闭（2026-12-14）
 
@@ -119,5 +119,6 @@
 | C-23 | **B-25 合同问答评估集** | `eval/contract_cases_v0.json` 10 条（含 1 条 synthetic 专用条款）：gate 10/10、hit@8 10/10、首条命中 9/10、L1 形式 10/10、required_facts 10/10；`eval/day4_b25_report.md` |
 | C-24 | **B-24 核对扩展** | SAMR 官方 DOCX 核对 13 条（C5 + B-25 使用的全部条款）一致；其余 402 条标未核验 → `docs/corpus_verification.md` |
 | C-25 | 口径清理 | 删除重复 B-17 条目与“未接 LLM”旧描述；B-26 明确为 V2 范围锁定（不接入 pipeline） |
+| C-26 | **B-17 LLM live 验证通过** | 2026-12-14，model=`deepseek-flash`（用户本机 `.env`）；结果 `configured=True`、`llm_used=True`、`fallback=None`、`schema_errors=[]`、`check_errors=[]`；密钥未记录/未入库 |
 
 > 范围锁定：C5 规则层保持独立裁决报告，**不接入 pipeline**；完整冲突门控 / 并列展示 / 客户选择属 V2，本轮未做。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。

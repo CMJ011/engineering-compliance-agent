@@ -8,7 +8,7 @@
 
 ## 当前状态
 
-**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**待用户本机配置 `.env` 后做 LLM live 验证；V2 未开始**
+**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`：llm_used=True · fallback=None · schema/check errors 空）；V2 未开始，待指令**
 
 | 产物 | 位置 | 说明 |
 |---|---|---|
@@ -98,13 +98,14 @@
 |---|---|
 | LLM 入口 | `LLMClient` 支持 `.env`（简单解析，不覆盖已有环境变量）；显式开关 `USE_LLM=true` / `--use-llm`，默认 False；本地 Ollama 允许无 key；`{{repr}}`/日志只显示 `set/unset` 或掩码 |
 | live 冒烟 | `python tools/run_llm_smoke.py`（默认只看配置不联网）/ `--use-llm`（真实请求，失败自动回退模板并复跑校验） |
+| live 结果 | **通过（2026-12-14，model=`deepseek-flash`）**：configured=True、llm_used=True、fallback=None、schema_errors=[]、check_errors=[] |
 | B-25 评估集 | `eval/contract_cases_v0.json` 10 条（1.5 / 15.2 / 12.2 / 15.3 / 14.1 / 13.2 / 7.3 / 6.1 / 15.4 + 1 条 synthetic 专用条款） |
 | B-25 结果 | gate 10/10、hit@8 10/10、首条命中 9/10、L1 形式 10/10、required_facts 10/10 |
 | 标准 22 条 | 无退化：hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14 |
 | 范围锁定 | C5 规则层只出独立裁决报告，**不接入 pipeline**；完整冲突门控 / 并列客户选择 = V2（B-26 明确为 V2） |
 | B-24 扩展 | SAMR 官方 DOCX 核对扩到 **13 条**（C5 + B-25 用到的全部条款），其余 402 条仍标未核验 → `docs/corpus_verification.md` |
 
-**下一步**：用户配置 `.env` 后跑一次 `python tools/run_llm_smoke.py --use-llm` 做 live 验证；其余为 V2（客户私有库、冲突门控/并列选择）
+**下一步**：S-3.2 收尾完成（B-17 live 已通过，2026-12-14，model=`deepseek-flash`）；V2（客户私有库、冲突门控/并列选择）待指令，未开始
 
 ---
 
