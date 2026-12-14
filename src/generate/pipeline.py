@@ -121,8 +121,10 @@ class Pipeline:
                             % (meta["table_id"], cell, row[0], cols[1], row[1]))
         return ""
 
-    def _conclusion(self, clauses):
-        """从 mandatory_history 元数据生成「已废止 / 生效日 / 现行规范」结论。"""
+    def _conclusion(self, clauses, route_):
+        """从 mandatory_history 元数据生成「已废止 / 生效日 / 现行规范」结论（仅 dual 路由）。"""
+        if route_ != "dual":
+            return ""
         hist = []
         for c in clauses:
             mh = self.by_cid.get(c["chunk_id"], {}).get("mandatory_history")
@@ -157,7 +159,8 @@ class Pipeline:
             extra = []
             if "50300" in query.lower():
                 hist = [d for s, d in res if s == 0]
-                extra = hist + [self.by_cid[ANN_193], self.by_cid[ANN_117]]
+                extra = hist + [self.by_cid[ANN_193]]
+            extra = extra + [self.by_cid[ANN_117]]
             picked = cur + extra
         else:
             picked = [d for s, d in res if s >= MULTI_RATIO * top1][:MULTI_CAP]
@@ -231,7 +234,7 @@ class Pipeline:
                 table_facts.append(tf)
 
         lead = ""
-        concl = self._conclusion(clauses)
+        concl = self._conclusion(clauses, rt)
         if concl:
             lead += concl + " "
         if table_facts:

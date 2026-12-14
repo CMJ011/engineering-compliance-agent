@@ -221,3 +221,24 @@ class TestS2V05(unittest.TestCase):
     def test_table_fact_not_invented_for_out_of_range(self):
         out, _, _ = self.p.check("检验批容量是 9999 时，最小抽样数量是多少")
         self.assertNotIn("按已核对表 3.0.9", out["answer"])
+
+
+class TestS2V06(unittest.TestCase):
+    """v0.6：required_facts 全量 + conclusion 只在 dual 路由出现。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.p = Pipeline()
+        cls.cases = {c["id"]: c for c in json.loads(
+            (ROOT / "eval" / "cases_v0.json").read_text(encoding="utf-8"))["cases"]}
+
+    def test_all_answer_cases_have_required_facts(self):
+        for cid, c in self.cases.items():
+            if c["expect_gate"] == "answer":
+                self.assertTrue(c.get("required_facts"), cid)
+
+    def test_conclusion_only_on_mandatory_question(self):
+        out, _, _ = self.p.check(self.cases["C2-01"]["query"])
+        self.assertNotIn("已废止该强制性", out["answer"])
+        out, _, _ = self.p.check(self.cases["C3-02"]["query"])
+        self.assertIn("已废止该强制性", out["answer"])

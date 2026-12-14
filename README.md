@@ -51,11 +51,10 @@
 | 门控准确率 | **22/22 = 100%** |
 | 答案引用集合命中期望条文 | **14/14** |
 | **L1 形式检查（6 项全过）** | **22/22** |
-| **语义要点检查（required_facts）** | **2/2**（仅 C1-07 / C3-02） |
+| **语义要点检查（required_facts）** | **14/14**（全部应答题） |
 
 > 注意：**L1 形式 22/22 ≠ 语义正确率**。形式检查只查结构/引用/数字不编造；
-> 语义要点仅覆盖 C1-07（表 3.0.9 → 91~150、8）与 C3-02（已废止 / 2023-03-01 / GB 55032），
-> 其余 case 没有 required_facts → backlog B-19。
+> 语义要点（required_facts）覆盖全部 14 条应答题（v0.6），由 `gold_clauses` 抽取关键表述。
 
 生成层是**确定性模板基线（未接 LLM）**：措辞=原文直引；LLM 改写见 backlog B-17。
 - 门控 = 关键词意图 + 阈值 8.0 + coverage 0.30
@@ -67,7 +66,17 @@
 检索：**单路 BM25（中文 2-gram 分词）+ 元数据双路检索（dual）**，未做向量/混合检索（B-10）。
 详见 `eval/day2_s2_report.md`；`tests/test_s2_generate.py` 锁死 gate 22/22、L1 22/22 与 required_facts。
 
-**下一步**：S-3 —— 合同语料入库 + 条款优先级裁决
+### S-3 进行中：合同语料入库与解析（GF-2017-0201，2026-12-14）
+
+- 来源：国家发改委官网 Word（SHA-256 `133eaf3b…`，见 `data/raw/SOURCE.md`）
+- 提取：`tools/doc_text.py`（olefile 读 Word 97 piece table + 去域指令），不依赖 Word/LibreOffice
+- 切块：`src/ingest/parse_gf2017.py` → **415 chunk**：协议 13 / 通用 286 / 专用 115 / 说明 1
+- 叶子条款切块（纯标题不成块）；**专用 ↔ 通用同编号配对 114 条**，15.2 挂到通用分节（15.2.1–15.2.4）；
+  专用条款缺第 19 章（索赔）——原文如此，已记入 parse_report
+- 尚未进检索/评估（S-3 下一步）；条款优先级裁决（1.5 合同文件优先顺序）等 LLM（B-17）与语义检查补齐后落地
+- 测试：`tests/test_parse_gf2017.py`（10 条）
+
+**下一步**：S-3 —— 合同语料进检索 + 建 C5 冲突评估；B-17 接 LLM 并行最高优先
 
 ---
 
@@ -85,7 +94,8 @@ engineering-compliance-agent/
 │  ├─ raw/
 │  │  ├─ SOURCE.md              # 来源登记 + 效力状态总表 + OCR 错字清单
 │  │  ├─ GB50300-2013-shanghai.pdf
-│  │  └─ GB55032-2022.pdf
+│  │  ├─ GB55032-2022.pdf
+│  │  └─ GF-2017-0201.doc        # 发改委官网 Word（示范文本）
 │  └─ parsed/
 │     ├─ GB50300-2013.raw.txt
 │     ├─ GB50300-2013.clauses.jsonl       # 92 条：正文 52 / 说明 35 / 附录 4 / 公告 1
@@ -93,15 +103,18 @@ engineering-compliance-agent/
 │     ├─ GB55032-2022.chapters.json       # 建标库章节 HTML 抽取结果
 │     ├─ GB55032-2022.clauses.jsonl       # 69 条：正文 68 / 公告 1
 │     ├─ GB55032-2022.parse_report.json
+│     ├─ GF-2017-0201.raw.txt             # Word 97 二进制提取（tools/doc_text.py）
+│     ├─ GF-2017-0201.clauses.jsonl       # 415 条：协议 13 / 通用 286 / 专用 115 / 说明 1
+│     ├─ GF-2017-0201.parse_report.json
 │     └─ tables/
 │        ├─ 3.0.9.table.raw.txt           # 从 3.0.9 正文剥离的表格原文
 │        └─ 3.0.9.json                    # 已核对（verified=true，8 行）
 ├─ eval/
-│  ├─ cases_v0.json             # 22 条评估集（v0.3）
+│  ├─ cases_v0.json             # 22 条评估集（v0.6，含 required_facts）
 │  ├─ day1_baseline.md          # S-1 基线报告
 │  └─ day2_s2_report.md         # S-2 报告（生成 + 引用三校验）
 ├─ src/
-│  ├─ ingest/                   # parse_gb50300.py / parse_gb55032.py
+│  ├─ ingest/                   # parse_gb50300.py / parse_gb55032.py / parse_gf2017.py
 │  ├─ retrieval/bm25.py         # BM25 + 元数据双路
 │  └─ generate/                 # schema.py（引用三校验）/ pipeline.py
 ├─ tests/
@@ -119,11 +132,15 @@ python src/ingest/parse_gb50300.py
 python tools/fetch_gb55032.py
 python src/ingest/parse_gb55032.py
 
+# GF-2017-0201 合同示范文本（Word 97 .doc → 文本 → 条文切块）
+python tools/doc_text.py data/raw/GF-2017-0201.doc data/parsed/GF-2017-0201.raw.txt
+python src/ingest/parse_gf2017.py
+
 # 测试
 python -m unittest discover -s tests -v
 ```
 
-## 边界（明确不做）
+## 边界（平台不收录；客户可私有上传）
 
 | 不做 | 原因 |
 |---|---|

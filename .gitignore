@@ -5,5 +5,6 @@ __pycache__/
 
 # 规范全文受版权保护：只在本地存放，不随代码公开
 data/raw/*.pdf
+data/raw/*.doc
 data/parsed/*.raw.txt
 data/parsed/*.chapters.json
