@@ -9,7 +9,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.generate.pipeline import Pipeline  # noqa: E402
+from src.generate.pipeline import Pipeline, evidence_text  # noqa: E402
 
 CASES = ROOT / "eval" / "contract_cases_v0.json"
 OUT = ROOT / "eval" / "day4_b25_report.md"
@@ -45,7 +45,8 @@ def main():
         l1 = all([chk1, chk2, chk3, chk4, chk5, chk6])
         l1_pass += l1
         facts = c.get("required_facts", [])
-        miss = [f for f in facts if f not in out["answer"]]
+        # 口径：主回答 + 完整依据（clauses 原文）
+        miss = [f for f in facts if f not in evidence_text(out)]
         facts_pass += 1 if not miss else 0
         rows.append({
             "id": c["id"], "query": c["query"], "gate": out["gate"], "top1": top1,
@@ -64,7 +65,8 @@ def main():
     L.append("# B-25 报告：合同问答评估（合同语料 + source_type 域隔离，模板生成）\n")
     L.append("- 评估集：`eval/contract_cases_v0.json` %s（%d 条）" % (data["version"], n))
     L.append("- 管线：问题域路由 `domain()=contract` → 只搜 `source_type=contract_template`（414 条）")
-    L.append("- 生成层：确定性模板（原文直引），LLM 未启用")
+    L.append("- 生成层：确定性模板（原文直引），LLM 未启用；主回答只引 1~2 主依据（primary_citations），"
+             "完整依据仍在 clauses/citations/answer_full（required_facts 口径：主回答+完整依据）")
     L.append("- 说明：条目 `synthetic=true` 为合成项目专用条款（非示范文本原文）\n")
 
     L.append("## 汇总\n")
@@ -75,7 +77,7 @@ def main():
     L.append("| 条文命中率@8 | %d/%d | %s |" % (hit8, n, "PASS" if hit8 == n else "FAIL"))
     L.append("| 首条命中率 | %d/%d | %s |" % (top1_hit, n, "参考值"))
     L.append("| L1 形式检查（6 项全过） | %d/%d | %s |" % (l1_pass, n, "PASS" if l1_pass == n else "FAIL"))
-    L.append("| required_facts 要点 | %d/%d | %s |" % (facts_pass, n, "PASS" if facts_pass == n else "FAIL"))
+    L.append("| required_facts 要点（主回答+完整依据） | %d/%d | %s |" % (facts_pass, n, "PASS" if facts_pass == n else "FAIL"))
 
     L.append("\n## 逐条 expected / actual\n")
     L.append("| id | query | 期望条文 | gate | top1 | hit@8 | 首条 | L1 | chk | 要点 | 条数 | synthetic |")

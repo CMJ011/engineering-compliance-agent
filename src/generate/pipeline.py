@@ -68,6 +68,52 @@ def coverage(query, text):
     return len(q & set(tokenize(text))) / len(q)
 
 
+def evidence_text(out):
+    """「主回答 + 完整依据」文本（要求短回答后 required_facts 的检查口径：不删事实）。"""
+    parts = [out.get("answer", "") or ""]
+    for c in out.get("clauses", []) or []:
+        parts.append(c.get("text", "") or "")
+    return "\n".join(parts)
+
+
+def select_primary_indices(clauses, score_map, query, anchors=None, ratio=MULTI_RATIO):
+    """确定性主依据选择（1~2 条；不使用 LLM）。
+
+    规则：
+      1) 特殊锚点优先（V1 查表条文 / 废止公告；V2 甲方明确要求胜出项），最多 2 条；
+      2) 其余按 (覆盖率 coverage(query, text) 降序, 检索分数降序, 原顺序) 排序；
+      3) 第二条主依据仅在 score >= ratio × 该批最高分（沿用 MULTI_RATIO 确定性门槛）时加入；
+      4) 始终至少 1 条主依据。
+    返回 (primary_indices, supporting_indices)；supporting 保持原 citations 顺序。
+    """
+    n = len(clauses)
+    if n == 0:
+        return [], []
+    scores = [float(score_map.get(c.get("chunk_id"), 0.0) or 0.0) for c in clauses]
+    covs = [coverage(query, c.get("text", "") or "") for c in clauses]
+    max_score = max(scores) if scores else 0.0
+    primary = []
+    for cid in (anchors or []):
+        for i in range(n):
+            if clauses[i].get("chunk_id") == cid and i not in primary:
+                primary.append(i)
+                break
+    primary = primary[:2]
+    rest = [i for i in range(n) if i not in primary]
+    rest_sorted = sorted(rest, key=lambda i: (-round(covs[i], 12), -scores[i], i))
+    if not primary and rest_sorted:
+        primary.append(rest_sorted.pop(0))
+    while len(primary) < 2 and rest_sorted:
+        i = rest_sorted[0]
+        if max_score > 0 and scores[i] >= ratio * max_score:
+            primary.append(rest_sorted.pop(0))
+        else:
+            break
+    pset = set(primary)
+    supporting = [i for i in range(n) if i not in pset]
+    return primary, supporting
+
+
 class Pipeline:
     def __init__(self, tenant_id=PLATFORM, llm=None, use_llm=None):
         validate_tenant_id(tenant_id, allow_platform=True)
@@ -228,6 +274,9 @@ class Pipeline:
             "answer": "",
             "clauses": [],
             "citations": [],
+            "primary_citations": [],
+            "supporting_citations": [],
+            "answer_full": None,
             "determinacy": "无依据",
             "confidence": "low",
             "retrieved_clauses": [d["clause_no"] for _, d in res],
@@ -257,7 +306,7 @@ class Pipeline:
         out["citations"] = picked_cids
         out["retrieved_cids"] = list(dict.fromkeys(out["retrieved_cids"] + picked_cids))
 
-        parts, table_facts = [], []
+        parts, table_facts, table_cids = [], [], []
         for c in clauses:
             txt = c["text"]
             if c["chunk_id"] in (ANN_193, ANN_117):
@@ -269,6 +318,7 @@ class Pipeline:
             tf = self._table_fact(c, query)
             if tf:
                 table_facts.append(tf)
+                table_cids.append(c["chunk_id"])
 
         lead = ""
         concl = self._conclusion(clauses, rt)
@@ -277,11 +327,38 @@ class Pipeline:
         if table_facts:
             lead += " ".join(table_facts) + " "
 
+        # answer_full：保留完整拼接文本（旧 answer，供评估/审计）；answer 改为短回答
         if len(parts) == 1:
-            refs = "依据：" + parts[0]
+            refs_full = "依据：" + parts[0]
         else:
-            refs = "依据以下条文：" + "；".join(parts)
-        out["answer"] = (lead + refs).strip()
+            refs_full = "依据以下条文：" + "；".join(parts)
+        out["answer_full"] = (lead + refs_full).strip()
+
+        # 主依据选择（确定性：查表条文 / 废止公告优先，其余 coverage→score，1~2 条；LLM 不参与）
+        anchors = []
+        if table_cids:
+            anchors.extend(table_cids)
+        if concl:
+            ann_ids = [c["chunk_id"] for c in clauses
+                       if str(c.get("clause_no", "")).startswith("公告")]
+            anchors.extend(ann_ids)
+            if not ann_ids:
+                anchors.extend(
+                    c["chunk_id"] for c in clauses
+                    if (self.by_cid.get(c["chunk_id"], {}).get("mandatory_history") or {}
+                        ).get("status") == "abolished")
+        score_map = {d["chunk_id"]: s for s, d in res}
+        p_idx, s_idx = select_primary_indices(clauses, score_map, query, anchors=anchors)
+        primary_parts = [parts[i] for i in p_idx]
+        out["primary_citations"] = [clauses[i]["chunk_id"] for i in p_idx]
+        out["supporting_citations"] = [clauses[i]["chunk_id"] for i in s_idx]
+        if lead.strip():
+            short = lead.strip() + " 主依据：" + "；".join(primary_parts)
+        else:
+            short = "；".join(primary_parts)
+        if s_idx:
+            short += " 其余依据见依据栏。"
+        out["answer"] = short.strip()
 
         out["determinacy"] = "原文直引"
         out["confidence"] = "high" if res[0][0] >= 20 else ("medium" if res[0][0] >= 12 else "low")
@@ -300,7 +377,11 @@ class Pipeline:
         return "依据：" + "；".join(items)
 
     def _try_llm(self, out, query, clauses):
-        """LLM 只做语言层改写；生成后仍过数值一致 + 条文号校验，失败回退模板。"""
+        """LLM 只做语言层改写；生成后仍过数值一致 + 条文号校验，失败回退模板。
+
+        P3 短回答约束：主依据由确定性规则选出（primary_citations）；
+        LLM 只能引用/复述主依据条文，不得引用辅助条文、不得增删数字，违规即回退模板。
+        """
         if not self.use_llm:
             return
         from src.generate.privacy import llm_privacy_decision
@@ -315,11 +396,13 @@ class Pipeline:
         if not allowed:
             out["llm_fallback"] = preason
             return
+        primary_ids = set(out.get("primary_citations") or [])
+        primary_clauses = [c for c in clauses if c["chunk_id"] in primary_ids] or clauses[:1]
         sys_prompt = ("你是工程规范/合同合规问答的『语言层改写器』。只把给定答案改写得更简洁通顺；"
                       "不得新增或修改任何数字、条文号、结论；不得判断条款优先级；"
-                      "只能引用给定条文号。只输出改写后的正文，不要输出解释。")
-        user = "问题：%s\n\n可引用条文号：%s\n\n待改写答案：%s" % (
-            query, "、".join(c["clause_no"] for c in clauses), out["answer"])
+                      "只能引用给定主依据条文号；不得把其他辅助条文写进回答。只输出改写后的正文，不要输出解释。")
+        user = "问题：%s\n\n可引用条文号（仅主依据）：%s\n\n待改写答案：%s" % (
+            query, "、".join(c["clause_no"] for c in primary_clauses), out["answer"])
         try:
             reply = llm.chat(sys_prompt, user)
         except LLMError:
@@ -332,13 +415,14 @@ class Pipeline:
         if not reply:
             out["llm_fallback"] = "llm_empty"
             return
-        cand = reply + "\n" + self._refs_line(clauses)
-        cand_out = dict(out, answer=cand)
-        if check_value_fabricated(cand_out, self.by_cid, self.tables_text, query):
+        cand = reply + "\n" + self._refs_line(primary_clauses)
+        # 数值校验只允许引用主依据条文 + 已核对表格 + query 中的数字（防 LLM 塞入辅助条文数字）
+        restricted = dict(out, answer=cand, clauses=primary_clauses)
+        if check_value_fabricated(restricted, self.by_cid, self.tables_text, query):
             out["llm_fallback"] = "value_fabricated"
             return
-        allowed = {c["clause_no"] for c in clauses}
-        bad_refs = [x for x in self.REF_PAT.findall(reply) if x not in allowed]
+        allowed_refs = {c["clause_no"] for c in primary_clauses}
+        bad_refs = [x for x in self.REF_PAT.findall(reply) if x not in allowed_refs]
         if bad_refs:
             out["llm_fallback"] = "clause_ref_invalid"
             return
@@ -475,6 +559,9 @@ class Pipeline:
             "answer": "",
             "clauses": [],
             "citations": [],
+            "primary_citations": [],
+            "supporting_citations": [],
+            "answer_full": None,
             "determinacy": "v2-merge规则裁决",
             "confidence": "medium",
             "retrieved_clauses": [d.get("clause_no") for _, d in all_hits],
@@ -515,7 +602,19 @@ class Pipeline:
                 if r["note"] not in notes:
                     notes.append(r["note"])
             tail = (" 提醒：" + "；".join(notes)) if notes else ""
-            out["answer"] = (lead + refs + tail).strip()
+            out["answer_full"] = (lead + refs + tail).strip()
+
+            # 主依据选择（确定性）：甲方明确要求胜出项优先，其余 coverage→score（1~2 条；LLM 不参与）
+            anchors = [w["ref"] for w in m["winners"] if w.get("client_requirement_applied")]
+            score_map = {d["chunk_id"]: s for s, d in all_hits}
+            p_idx, s_idx = select_primary_indices(clauses, score_map, query, anchors=anchors)
+            primary_parts = [parts[i] for i in p_idx]
+            out["primary_citations"] = [clauses[i]["chunk_id"] for i in p_idx]
+            out["supporting_citations"] = [clauses[i]["chunk_id"] for i in s_idx]
+            short = lead + "；".join(primary_parts)
+            if s_idx:
+                short += " 其余依据见依据栏。"
+            out["answer"] = (short + tail).strip()
             if any(w.get("binding_status") == "recommended"
                    and not w.get("client_requirement_applied") for w in m["winners"]):
                 out["confidence"] = "medium"

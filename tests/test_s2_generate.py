@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 from src.generate.schema import (validate_output, verify_citations,  # noqa: E402
                                  check_value_fabricated)
-from src.generate.pipeline import Pipeline  # noqa: E402
+from src.generate.pipeline import Pipeline, evidence_text  # noqa: E402
 from src.retrieval.bm25 import load_corpus, load_support_corpus  # noqa: E402
 
 GOOD = {
@@ -213,10 +213,11 @@ class TestS2V05(unittest.TestCase):
         self.assertIn("5.0.8、6.0.6", a)
 
     def test_required_facts_all_pass(self):
+        # 口径：主回答 + 完整依据（clauses 原文）；短回答只引 1~2 主依据，事实仍在 clauses/citations/answer_full
         for cid, c in self.cases.items():
             for f in c.get("required_facts", []):
                 out, _, _ = self.p.check(c["query"])
-                self.assertIn(f, out["answer"], cid)
+                self.assertIn(f, evidence_text(out), cid)
 
     def test_table_fact_not_invented_for_out_of_range(self):
         out, _, _ = self.p.check("检验批容量是 9999 时，最小抽样数量是多少")

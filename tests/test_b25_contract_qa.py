@@ -8,7 +8,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.generate.pipeline import Pipeline  # noqa: E402
+from src.generate.pipeline import Pipeline, evidence_text  # noqa: E402
 
 
 class TestB25ContractQA(unittest.TestCase):
@@ -45,7 +45,7 @@ class TestB25ContractQA(unittest.TestCase):
         for c in self.cases:
             out, _, _ = self.p.check(c["query"])
             for f in c["required_facts"]:
-                self.assertIn(f, out["answer"], c["id"])
+                self.assertIn(f, evidence_text(out), c["id"])
 
     def test_synthetic_marked(self):
         syn = [c for c in self.cases if c.get("synthetic")]

@@ -2,7 +2,7 @@
 
 - 评估集：`eval/contract_cases_v0.json` v0.1（10 条）
 - 管线：问题域路由 `domain()=contract` → 只搜 `source_type=contract_template`（414 条）
-- 生成层：确定性模板（原文直引），LLM 未启用
+- 生成层：确定性模板（原文直引），LLM 未启用；主回答只引 1~2 主依据（primary_citations），完整依据仍在 clauses/citations/answer_full（required_facts 口径：主回答+完整依据）
 - 说明：条目 `synthetic=true` 为合成项目专用条款（非示范文本原文）
 
 ## 汇总
@@ -14,7 +14,7 @@
 | 条文命中率@8 | 10/10 | PASS |
 | 首条命中率 | 9/10 | 参考值 |
 | L1 形式检查（6 项全过） | 10/10 | PASS |
-| required_facts 要点 | 10/10 | PASS |
+| required_facts 要点（主回答+完整依据） | 10/10 | PASS |
 
 ## 逐条 expected / actual
 

@@ -10,7 +10,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.generate.pipeline import Pipeline  # noqa: E402
+from src.generate.pipeline import Pipeline, evidence_text  # noqa: E402
 
 CASES = ROOT / "eval" / "cases_v0.json"
 OUT = ROOT / "eval" / "day2_s2_report.md"
@@ -83,7 +83,8 @@ def main():
     sem_cases = [c for c in cases if c.get("required_facts")]
     sem_rows, sem_pass = [], 0
     for c in sem_cases:
-        ans = outs[c["id"]]["answer"]
+        # 口径：主回答 + 完整依据（clauses 原文）；短回答主引 1~2 条主依据，完整依据仍在 clauses/citations/answer_full
+        ans = evidence_text(outs[c["id"]])
         missing = [f for f in c["required_facts"] if f not in ans]
         ok = not missing
         sem_pass += 1 if ok else 0
@@ -148,9 +149,12 @@ def main():
 
     L.append("## 已知不足（→ backlog）\n")
     L.append("- **L1 形式 22/22 ≠ 语义正确率**：语义要点由 required_facts 覆盖（14 条应答题）")
-    L.append("- C1-01/02/03/05 top1 仍不对（B-10），答案列 7~8 条偏长（B-18）")
+    L.append("- **语义要点检查口径**：主回答 + 完整依据（clauses 原文）；短回答只引 1~2 条主依据，"
+             "其余依据仍在 clauses/citations/answer_full（不删事实）")
+    L.append("- C1-01/02/03/05 top1 仍不对（B-10）；短回答后主回答只引 1~2 主依据（B-18 部分收敛），"
+             "C1-05 / C2-01 / C3-05 部分 required_facts 位于辅助依据（answer-only 11/14，主回答+完整依据 14/14）")
     L.append("- 生成层默认**模板基线**；LLM 改写需配置 `LLM_BASE_URL/LLM_API_KEY/LLM_MODEL` 后启用（B-17）")
-    L.append("- 多条文汇总上限 8 条，答案偏长；展示层需要折叠（B-18）")
+    L.append("- 多条文汇总上限 8 条（证据完整），主回答只引主依据；展示层依据栏仍展示全部（B-18）")
     L.append("- GB 55032 正文来自建标库 HTML，标点噪声（`，。、.` 混用）会影响可读性（B-1）")
 
     OUT.write_text("\n".join(L) + "\n", encoding="utf-8")

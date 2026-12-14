@@ -105,7 +105,7 @@
 | 范围锁定 | C5 规则层只出独立裁决报告，**不接入 pipeline**；完整冲突门控 / 并列客户选择 = V2（B-26 明确为 V2） |
 | B-24 扩展 | SAMR 官方 DOCX 核对扩到 **13 条**（C5 + B-25 用到的全部条款），其余 402 条仍标未核验 → `docs/corpus_verification.md` |
 
-**下一步**：**V2 P1~P4 全部完成**（P4/C-41：隐私开关 + 脱敏 + P 组 11 条，**236 tests**；C5 10/10；C5-tenant 14/14；既有 42 条基线无退化）。最终验收报告见 `docs/final_acceptance_report.md`；已知缺口与未做项见 `docs/backlog.md`（如 V2-22 平台数值型强制基线标注、B-1/B-24 文本核验范围）
+**后端补充（短回答）**：`answer` 收敛为「1~2 条主依据 + 其余依据见依据栏」，新增 `primary_citations` / `supporting_citations` / `answer_full`；完整依据仍在 `clauses/citations`；主依据确定性选择（覆盖/检索分/锚点，LLM 不参与）；`web/` 前端未改。**下一步**：**V2 P1~P4 全部完成**（P4/C-41：隐私开关 + 脱敏 + P 组 11 条，**236 tests**；C5 10/10；C5-tenant 14/14；既有 42 条基线无退化）。最终验收报告见 `docs/final_acceptance_report.md`；已知缺口与未做项见 `docs/backlog.md`（如 V2-22 平台数值型强制基线标注、B-1/B-24 文本核验范围）
 
 ---
 
