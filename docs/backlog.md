@@ -33,10 +33,10 @@
 | B-13 | 图纸识别 / BIM | 与问答链路无关，明确不做 |
 | B-14 | 真实施工组织设计网络抓取 | 涉密与版权，明确不做 |
 
-## V2 · Phase 0 设计定稿（2026-12-14，**只设计不实现**）
+## V2 · 设计定稿 + P1 已完成（2026-12-14；P2 待开始）
 
 > 详见 `docs/gap_analysis.md`（一页设计 / 两库 / 检索规则 / 冲突处理 / schema / 评估 / 分阶段计划 / 风险验收）。
-> 状态：**等用户确认后进入 P1**；保持单 Agent；本轮不改代码。
+> 状态：**Phase 0 设计定稿；P1 租户骨架已完成（C-30 / C-32）；P2 待指令**；保持单 Agent。
 
 | ID | 事项 | 状态 |
 |---|---|---|
@@ -65,7 +65,7 @@
 | V2-17 | **同标准版本规则**：同版本 → 平台已核验文本优先（仅解决底本，客户副本标 duplicate）；不同版本 + 甲方明确版本 → 按甲方版本 + 提醒现行/失效；不同版本无明确要求 → 按现行 `status=in_force`，判不了 → `conflict` | 设计定稿（P2） |
 | V2-18 | C5-tenant 扩至 **12~14 条**：甲方更宽（仍高于底线）/ 低于强制底线 / 口头要求 / 与合同·招标冲突 / 未标记规范 / 同版本副本 / 不同版本 / 未入合同企业标准 / 无 strictness / 版本冲突 | 待建（P2~P3） |
 
-### V2 实施阶段（待确认）
+### V2 实施阶段（P1 已完成；P2 待开始）
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
@@ -159,7 +159,8 @@
 | ID | 事项 | 结果 |
 |---|---|---|
 | C-29 | **Phase 0 设计补充** | `docs/gap_analysis.md` 增：schema v2 `requirement_key/strictness(结构化)/issuer/scope/duplicate_of/duplicate_status`；**R0 可采性规则**（R0-1~R0-7）；租户安全与生命周期；**MVP 输入范围写死**（文本层 PDF/docx/txt/JSONL，OCR 不做）；C5-tenant/T/P 用例扩展 |
+| C-32 | **P1 修订：R0-4 语义 + 元数据持久化** | 区分「来源权威性/可采性」与「文本核验状态」：`unverified` 不排除（GB55032 强制底线/GF 合同不受影响），**`manual_review` 才阻断**，客户 unverified 可采但带警告；新增 `official_verified` + `verification_scope`（明确 GB50300 verified 语义 = OCR 修正自检，非逐条对版面）；`source_type` 持久化进 3 份 JSONL；新增 `src/adjudicate/admissibility.py` 纯函数（未接线）；`tests/test_v2_admissibility.py` 9 条 → **131 tests OK** |
 | C-31 | **Phase 0 甲方要求补充** | `docs/gap_analysis.md`：R0-8 甲方明确要求（优先级 **强制底线 > 甲方明确要求 > 更严**）、§2.2 版本/副本规则、schema 6 字段（client_requirement/requirement_source/requirement_id/issued_by/issued_at/written）、输出 `client_requirement_applied` + `standard_reminders[]`、C5-tenant 扩至 12~14 条；`backfill_schema_v2.py` 回填 6 字段默认值（平台 576 条），T 组断言补齐 |
 | C-30 | **V2 P1 租户骨架** | 新增 `src/tenancy/registry.py`（tenant_id 白名单 `[a-z0-9_-]{1,32}`、禁私有 `platform`、路径穿越防护、create/list/delete）；`load_corpus(tenant_id)`/`load_support_corpus(tenant_id)` 必填强制过滤；平台库禁止 `client_*` / 私有库必须 `client_*` / 跨租户 chunk 报错；`tools/backfill_schema_v2.py` 回填 576 条平台 chunk；`tools/tenant_admin.py` CLI；`.gitignore` 加 `tenants/` 与 `data/runtime/`；`tests/test_v2_tenancy.py` 11 条（跨租户/平台误收/非法 id/穿越/删租户后不可检索/字段枚举）；122 tests 全绿 |
 
-> P1 通过前不做 P2~P4；当前停在 P1，等确认后进入 P2（两库检索合并 + R0 可采性规则 + C5-tenant）。
+> P1 已通过（131 tests）；**P2 待指令**（两库检索合并 + R0-8/R5 规则 + C5-tenant）；P2~P4 未开始。

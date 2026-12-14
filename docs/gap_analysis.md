@@ -1,6 +1,6 @@
 # V2 Gap Analysis 与最小可演示方案（Phase 0：只设计，不实现）
 
-> 状态：**V2 Phase 0 设计定稿（2026-12-14）** —— 只写设计 / backlog / gap analysis，**不改代码、不实现**；等用户确认后再进入实现。
+> 状态：**V2 Phase 0 设计定稿 + P1 租户骨架已完成（2026-12-14）**；**P2 待开始**（两库检索合并 + R0-8/R5 规则 + C5-tenant）。
 > 约束：V2 仍**保持单 Agent**（节点 / 模块分层，不引入多 Agent，理由见 §9）。
 > 基线：v0.8（S-3.2 收尾）—— 索引 538（规范 124 + 合同 414）；标准 22 条无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）；
 > C5 规则裁决 10/10（独立报告，未接入 pipeline）；B-25 合同问答 10/10；B-17 LLM live 通过（deepseek-flash）；SAMR 核对 13/402。
@@ -58,7 +58,7 @@
 | **R0-1 强制底线** | `authority_level=mandatory_engineering_code`（GB 55032 等强制性工程建设规范）始终有效；任何库、任何约定都不得低于底线 |
 | **R0-2 约束力来源** | 推荐性国标 / 地方标准 / 企业标准**只有被合同、设计文件或主管部门明确采用（`contract_included=true` 或 `adopted_by`）或依规适用时才作约束性依据**；否则为 `advisory`（参考），**不自动胜出** |
 | **R0-3 企业标准未纳入合同** | 客户企业标准未纳入合同 → `advisory`，不能自动压过平台标准/合同约定；要胜出必须走 `conflict` 并列 + 客户选择 |
-| **R0-4 排除条件** | `status != in_force`（过期/被替代）、`verification_status=unverified/manual_review`、`jurisdiction` 不适用 → 排除出候选（不得静默采用）；若用户明确追问该条，则进 `conflict` 并标原因 |
+| **R0-4 可采性（2026-12-14 修订）** | **来源权威性 / 可采性 与 文本核验状态 分离**：<br>· `status != in_force`（过期/被替代）、`jurisdiction` 不适用 → 排除；<br>· **`manual_review` 才阻断**（人工待复核 → 不可采）；<br>· **`unverified` 不排除**：平台权威来源（`tenant_id=platform`，含 GB 55032 强制底线、GF 合同）**不得仅因 unverified 被排除**；强制规范底线**永不被核验字段过滤**；<br>· 客户上传 `unverified` → 可作参考 / 甲方要求，但必须带警告；<br>· 若用户明确追问被排除条，进 `conflict` 并标原因，不静默采用 |
 | **R0-5 同标准同版本重复** | 同一标准号 + 同一版本同时存在于平台库与私有库 → **平台优先**（平台为权威文本）；客户副本标 `duplicate_of=<平台 chunk_id>`、`duplicate_status=duplicate`，不进入并列候选 |
 | **R0-6 版本冲突** | 同标准号不同版本、无法按 `effective_from`/`status` 判定现行有效版本 → `conflict`（两版并列 + 日期），不硬判 |
 | **R0-7 strictness 缺失** | 两库同事项需要比较「更严」但任一方无结构化 `strictness` → **不硬判，进 `conflict`** |
@@ -114,7 +114,9 @@
 | `status` | enum | `in_force` / `partially_superseded` / `abolished` / `draft` | 非 `in_force` 不进候选 |
 | `mandatory` | bool | `true/false` | 该条是否强制性条文（与 `authority_level` 配合） |
 | `contract_included` | bool | `true/false` | 合同是否约定采用该标准/条文（推荐性标准只有被约定采用才约束合同） |
-| `verification_status` | enum | `verified` / `unverified` / `manual_review` | 来源核验状态（沿用 B-24 / `verified`） |
+| `verification_status` | enum | `verified` / `unverified` / `manual_review` | **文本核验工作流状态**：`verified`=已完成来源级核验/修正自检并登记（**不宣称逐条等于发布版面**）；`unverified`=未做；`manual_review`=待人工复核（**唯一阻断项**） |
+| `official_verified` | bool | `true/false` | 是否与**官方发布版**比对过（GB 50300 全部为 false：来自官方 PDF 文字层+OCR 修正自检，未逐条对照版面；GB 55032 全部 false；GF 仅 13 条抽样 true） |
+| `verification_scope` | enum/string | 见下 | 核验方式说明：`official_pdf_ocr_fixed_self_check`（GB50300）/ `third_party_html_jianbiaoku`（GB55032）/ `samr_official_sample_check`（GF 13 条）/ `none` |
 | `binding_status` | enum | `mandatory` / `recommended` / `template` / `client_binding` | 强制 / 推荐 / 示范文本模板 / 客户合同约定 |
 | `requirement_key` | string / null | 如 `concrete_strength_grade`、`defect_liability_period` | 跨库同事项对齐键；`null` = 未标注 → **不做更严比较，进 conflict** |
 | `strictness` | object / null | `{direction: "min"|"max"|"exact", value: number, unit: string, condition: string, source: "manual"|"synthetic"|"rule"}` **或** `{ordinal: int, source: ...}` | **结构化严格度**；无 `strictness` → conflict 不硬判；`source` 记录来源（人工/合成/规则） |
@@ -169,11 +171,11 @@
 | CLI（最小） | `python tools/run_v2_query.py --tenant <id> --query "..."`；`python tools/run_v2_choose.py --decision <id> --option <OPT-1> --by <who> --reason "..."` |
 | HTTP（可选，后续） | `POST /v2/query`（Header `X-Tenant-Id`）/ `POST /v2/decisions/{id}/choose` |
 
-## 8. 分阶段实施计划（待确认后开工；每阶段独立验收）
+## 8. 分阶段实施计划（P1 已完成；P2 待开始；每阶段独立验收）
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
-| **P1 租户骨架** | chunk schema v2 回填（`tenant_id="platform"` + `version/mandatory/contract_included/verification_status/binding_status/issuer/scope/requirement_key/strictness/duplicate_of/duplicate_status`）；`tenants/<id>/` 目录 + 租户管理（`tenant_id` 校验 / 创建 / 删除）；`load_corpus(tenant_id)`、`load_support_corpus(tenant_id)` **强制过滤**；`tenants/` 与 `data/runtime/decisions/` 进 `.gitignore`；T 组测试 | 既有 42 条评估不退化；T 组（≥7）：跨租户读取/检索 = 0、平台库无 `client_*`、非法 id 与路径穿越 100% 拒绝、删租户后不可检索；**P1 通过前不做 P2~P4** |
+| **P1 租户骨架（已完成）** | chunk schema v2 回填（`tenant_id="platform"` + `source_type` 持久化 + `version/mandatory/contract_included/verification_status/official_verified/verification_scope/binding_status/issuer/scope/requirement_key/strictness/duplicate_of/duplicate_status/client_requirement/requirement_source/requirement_id/issued_by/issued_at/written`）；`tenants/<id>/` 目录 + 租户管理；`load_corpus(tenant_id)`、`load_support_corpus(tenant_id)` **强制过滤**；`tenants/` 与 `data/runtime/` 进 `.gitignore`；R0-4 `admissibility()` 纯函数（未接线）；T 组测试 + 可采性测试 | **已通过**：131 tests；既有 42 条评估无退化；T 组 11 条 + 可采性/元数据 9 条：GB55032 强制底线不因 unverified 排除、manual_review 阻断、客户 unverified 可采带警告、平台 chunk 均有 source_type |
 | **P2 两库检索合并** | `search_libraries` + `merge_candidates`（同时检索 → 适用性 → 强制底线 → 更严 → 互补 → 拒答）；平台不收录地方/企业标准 | **C5-tenant 8~10 条**；「两边都无 → fallback，不用相似替代」100%；旧评估不退化 |
 | **P3 冲突并列 + 客户选择 + 决策日志** | 冲突检测接入 pipeline 输出 `gate=conflict`；`options[]` 全字段（含 `admissible=false` 标不可采用）；选择写 JSONL 决策日志；C5 原 10 条在 V2 模式下继续通过 | 冲突时无单一结论（红线）；低于底线选项不可选（红线）；决策日志可按 `decision_id` 回放；C5 10/10 |
 | **P4 隐私开关 + 收尾** | 私有内容默认不外发 LLM（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE` 默认 false；本地 Ollama 放行）；脱敏日志；README/gap 同步；最终报告 | `P` 组测试：默认外部 LLM 调用 0 次（mock 断言）；显式开启才调用；密钥/ PII 不落日志；旧评估 + 新评估全绿 |

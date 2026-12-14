@@ -37,6 +37,8 @@ def backfill(c):
     doc = c.get("doc_id", "")
     d = DOC_DEFAULTS.get(doc, {})
     c.setdefault("tenant_id", "platform")
+    # 2) source_type 持久化：GB 标准 = standard；GF 示范文本 = contract_template
+    c.setdefault("source_type", "contract_template" if doc == "GF2017" else "standard")
     c.setdefault("version", c.get("doc_version"))
     c.setdefault("jurisdiction", "CN")
     c.setdefault("issuer", d.get("issuer", ""))
@@ -49,6 +51,24 @@ def backfill(c):
     if doc == "GF2017" and cid in SAMR_VERIFIED:
         ver = "verified"
     c.setdefault("verification_status", ver)
+    # 文本核验语义（2026-12-14 修订）：verification_status 只表示文本核验工作流状态，
+    # 与“来源权威性 / 可采性”分离；official_verified 表示是否与官方发布版比对过。
+    if doc == "GB50300":
+        c.setdefault("official_verified", False)          # 未逐条对照官方发布版面
+        c.setdefault("verification_scope", "official_pdf_ocr_fixed_self_check")
+    elif doc == "GB55032":
+        c.setdefault("official_verified", False)
+        c.setdefault("verification_scope", "third_party_html_jianbiaoku")
+    elif doc == "GF2017":
+        if cid in SAMR_VERIFIED:
+            c.setdefault("official_verified", True)
+            c.setdefault("verification_scope", "samr_official_sample_check")
+        else:
+            c.setdefault("official_verified", False)
+            c.setdefault("verification_scope", "none")
+    else:
+        c.setdefault("official_verified", False)
+        c.setdefault("verification_scope", "none")
     # V2 Phase 1 新增字段（回填默认值；未标注 → None，不做更严比较）
     c.setdefault("requirement_key", None)
     c.setdefault("strictness", None)
