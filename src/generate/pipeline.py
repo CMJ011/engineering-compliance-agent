@@ -21,6 +21,7 @@ from src.retrieval.bm25 import (BM25Index, load_corpus, load_support_corpus,
                                 tokenize)
 from src.generate.schema import (validate_output, verify_citations,
                                  check_value_fabricated, trace_id)
+from src.generate.llm_client import LLMClient, LLMError
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -44,6 +45,16 @@ def classify_intent(q):
     return "I1"
 
 
+CONTRACT_WORDS = ("合同", "专用条款", "通用条款", "协议书", "中标通知书", "投标函",
+                  "预付款", "缺陷责任期", "竣工结算", "违约金", "发包人", "承包人",
+                  "监理人", "争议评审", "保修期", "质量保证金")
+
+
+def domain(q):
+    """问题域路由：含合同词 → 只搜合同示范文本；否则只搜规范标准（防合同语料污染标准题）。"""
+    return "contract" if any(w in q for w in CONTRACT_WORDS) else "standard"
+
+
 def route(q):
     """含『强制』→ 双路（现行强规 + 历史强条）；否则普通 BM25。"""
     return "dual" if "强制" in q else "lexical"
@@ -57,7 +68,9 @@ def coverage(query, text):
 
 
 class Pipeline:
-    def __init__(self):
+    def __init__(self, llm=None, use_llm=False):
+        self.llm = llm                # 可注入 LLMClient / MockLLMClient
+        self.use_llm = use_llm        # 默认 False：模板基线；True 时尝试语言层改写
         self.support = load_support_corpus()          # 含公告 front_matter
         self.docs = load_corpus()                    # 进 BM25 的正文
         self.by_cid = {c["chunk_id"]: c for c in self.support}
@@ -170,12 +183,17 @@ class Pipeline:
     def run(self, query):
         intent = classify_intent(query)
         rt = route(query)
+        dom = domain(query)
+        if dom == "contract":
+            pred = lambda d: d.get("source_type") == "contract_template"
+        else:
+            pred = lambda d: d.get("source_type") != "contract_template"
         if intent in ("I6", "I7"):
             res = []
         elif rt == "dual":
             res = self.idx.dual_search(query, top_k=8)
         else:
-            res = self.idx.search(query, top_k=8)
+            res = self.idx.search(query, top_k=8, predicate=pred)
 
         retrieved_cids = {d["chunk_id"] for _, d in res}
 
@@ -198,6 +216,9 @@ class Pipeline:
             "confidence": "low",
             "retrieved_clauses": [d["clause_no"] for _, d in res],
             "retrieved_cids": [d["chunk_id"] for _, d in res],
+            "domain": dom,
+            "llm_used": False,
+            "llm_fallback": None,
         }
 
         if gate == "fallback":
@@ -248,7 +269,59 @@ class Pipeline:
 
         out["determinacy"] = "原文直引"
         out["confidence"] = "high" if res[0][0] >= 20 else ("medium" if res[0][0] >= 12 else "low")
+        self._try_llm(out, query, clauses)
         return out
+
+    REF_PAT = re.compile(r"第\s*([0-9]+(?:\.[0-9]+)*)\s*条")
+
+    def _refs_line(self, clauses):
+        items = []
+        for c in clauses:
+            if c["clause_no"].startswith("公告"):
+                items.append("《%s》%s" % (c["doc_title"], c["clause_no"]))
+            else:
+                items.append("《%s》第 %s 条" % (c["doc_title"], c["clause_no"]))
+        return "依据：" + "；".join(items)
+
+    def _try_llm(self, out, query, clauses):
+        """LLM 只做语言层改写；生成后仍过数值一致 + 条文号校验，失败回退模板。"""
+        if not self.use_llm:
+            return
+        llm = self.llm if self.llm is not None else LLMClient()
+        if not llm.configured:
+            out["llm_fallback"] = "not_configured"
+            return
+        sys_prompt = ("你是工程规范/合同合规问答的『语言层改写器』。只把给定答案改写得更简洁通顺；"
+                      "不得新增或修改任何数字、条文号、结论；不得判断条款优先级；"
+                      "只能引用给定条文号。只输出改写后的正文，不要输出解释。")
+        user = "问题：%s\n\n可引用条文号：%s\n\n待改写答案：%s" % (
+            query, "、".join(c["clause_no"] for c in clauses), out["answer"])
+        try:
+            reply = llm.chat(sys_prompt, user)
+        except LLMError:
+            out["llm_fallback"] = "llm_error"
+            return
+        except Exception:  # noqa: BLE001
+            out["llm_fallback"] = "llm_error"
+            return
+        reply = (reply or "").strip()
+        if not reply:
+            out["llm_fallback"] = "llm_empty"
+            return
+        cand = reply + "\n" + self._refs_line(clauses)
+        cand_out = dict(out, answer=cand)
+        if check_value_fabricated(cand_out, self.by_cid, self.tables_text, query):
+            out["llm_fallback"] = "value_fabricated"
+            return
+        allowed = {c["clause_no"] for c in clauses}
+        bad_refs = [x for x in self.REF_PAT.findall(reply) if x not in allowed]
+        if bad_refs:
+            out["llm_fallback"] = "clause_ref_invalid"
+            return
+        out["answer"] = cand
+        out["llm_used"] = True
+        out["llm_model"] = getattr(llm, "model", "")
+        out["determinacy"] = "LLM语言层改写（引用/数值已校验）"
 
     def check(self, query):
         """跑一次并做 schema + 引用三校验 + 数值一致校验。返回 (out, se, ce)。"""

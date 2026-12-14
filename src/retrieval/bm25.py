@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLAUSE_FILES = [
     ROOT / "data" / "parsed" / "GB50300-2013.clauses.jsonl",
     ROOT / "data" / "parsed" / "GB55032-2022.clauses.jsonl",
+    ROOT / "data" / "parsed" / "GF-2017-0201.clauses.jsonl",
 ]
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
@@ -36,6 +37,13 @@ def tokenize(text):
     return out
 
 
+def _normalize(c):
+    """补 source_type：规范标准 standard / 合同示范文本 contract_template。"""
+    if "source_type" not in c:
+        c["source_type"] = "contract_template" if c.get("doc_id") == "GF2017" else "standard"
+    return c
+
+
 def load_support_corpus():
     """全部 chunk（含 front_matter 公告），用于「支持性引用」与校验，不进 BM25 索引。"""
     docs = []
@@ -46,7 +54,7 @@ def load_support_corpus():
             c = json.loads(line)
             if c.get("is_explanation"):
                 continue
-            docs.append(c)
+            docs.append(_normalize(c))
     return docs
 
 
@@ -59,7 +67,7 @@ def load_corpus():
             c = json.loads(line)
             if c.get("is_explanation") or c.get("is_front_matter"):
                 continue
-            docs.append(c)
+            docs.append(_normalize(c))
     return docs
 
 

@@ -122,14 +122,16 @@
 | 文件 | `data/raw/GF-2017-0201.doc` |
 | 编号 / 版本 | GF-2017-0201（2017-10-01 起执行，替代 GF-2013-0201；共 13 条协议书 + 20 章通用/专用条款） |
 | 发布机关 | 住房城乡建设部、国家工商行政管理总局 |
-| 获取渠道 | 国家发展改革委官网「标准文本」栏目（Word） |
+| 获取渠道 | 国家发展改革委官网「标准文本」栏目（Word）；另获市场监管总局合同示范文本库 DOCX（`data/raw/GF-2017-0201-samr.docx`，抽样核对用） |
 | URL | https://www.ndrc.gov.cn/xwdt/ztzl/gbmjcbzc/zfjsb/201801/P020191205538277820810.doc |
 | 下载日期 | 2026-12-14 |
 | 大小 / SHA-256 | 611,328 字节 / `133eaf3bd98a5c5210489c2faa4a941f38382603b41bda60a7200808ac067112` |
 | 格式 | Word 97-2003 二进制（.doc）；用 `tools/doc_text.py`（olefile piece table）提取，不依赖 Office |
 | 元数据 | `authority_level=model_contract`、`status=in_force`、`effective_from=2017-10-01`、`supersedes=GF-2013-0201` |
 | 切块 | 叶子条款 415 条：合同协议书 13 / 通用条款 286 / 专用条款 115 / 说明 1；专用↔通用同编号配对 114 条（15.2 挂通用分节） |
-| 已知问题 | 专用条款缺第 19 章「索赔」（警示文本如此）；填空方框字符（私有区）已清洗 |
+| 已知问题 | 专用条款缺第 19 章「索赔」（示范文本如此）；填空方框字符（私有区）已清洗 |
+| 效力/约束口径 | `binding_status=template`、`not_automatically_binding=true`、`authority_level=model_contract`；专用条款 `blank_template=true`（空白模板，未填写不构成对通用条款的覆盖）；`status=in_force` 仅指示范文本本身现行，≠ 对具体项目自动有约束力 |
+| 官方抽样核对 | 已用国家市场监督管理总局合同示范文本库 DOCX 核对 7 条（通用 1.5/15.2.1/15.2.2/15.3.1/1.1.1.1、专用 1.5/15.2）一致；其余 408 条未逐条核对 → `docs/corpus_verification.md` |
 
 ## 6. 合规声明
 

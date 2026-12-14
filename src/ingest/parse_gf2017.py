@@ -134,6 +134,10 @@ def _chunk(part, clause_no, title, text, hierarchy, clause_type, chunk_id):
         "title": title,
         "clause_type": clause_type,
         "authority_level": "model_contract",
+        "source_type": "contract_template",
+        "binding_status": "template",
+        "not_automatically_binding": True,
+        "binding_note": "示范文本仅作模板；对具体项目有约束力以当事人签署的合同文件为准",
         "status": "in_force",
         "effective_from": EFFECTIVE_FROM,
         "effective_to": None,
@@ -201,6 +205,9 @@ def main():
 
     _collect(gen, "通用合同条款", "通用", "general_condition", gen_chunks)
     _collect(spec, "专用合同条款", "专用", "special_condition", spec_chunks)
+    for c in spec_chunks.values():
+        c["blank_template"] = True
+        c["binding_note"] = "专用条款为空白填空模板；未填写时不构成对通用条款的覆盖/修改"
 
     for no, c in gen_chunks.items():
         if no in spec_chunks:

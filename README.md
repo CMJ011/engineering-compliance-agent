@@ -76,7 +76,23 @@
 - 尚未进检索/评估（S-3 下一步）；条款优先级裁决（1.5 合同文件优先顺序）等 LLM（B-17）与语义检查补齐后落地
 - 测试：`tests/test_parse_gf2017.py`（10 条）
 
-**下一步**：S-3 —— 合同语料进检索 + 建 C5 冲突评估；B-17 接 LLM 并行最高优先
+### S-3.1（2026-12-14）：合同进检索 + C5 规则裁决 + LLMClient
+
+| 项 | 结果 |
+|---|---|
+| 索引 | **538** = 规范 124 + 合同 414（说明 chunk 不进索引，保留在 support corpus） |
+| 域隔离 | `source_type` + 问题域路由：标准题只搜规范，合同题只搜合同 |
+| 污染对比 | 未隔离：22 条标准题召回合同 chunk 10 次、C2-01 引用 2 条合同条款；隔离后：**0** |
+| 既有基线 | hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14（无退化） |
+| 合同元数据 | `binding_status=template`、`not_automatically_binding=true`、专用条款 `blank_template=true` |
+| C5 裁决 | `eval/c5_cases.json` 10 条，规则代码裁决 **10/10**（1 条 R4-tie → pending_v2，不硬答） |
+| 规则 | R1 强制底线（合同可更高不可更低）、R2 1.5 优先顺序、R2b 专用>通用、R3 推荐标准未约定不约束、R4 同类最新签署 |
+| LLM | `LLMClient`（OpenAI-compatible，环境变量 `LLM_BASE_URL/LLM_API_KEY/LLM_MODEL`）+ `MockLLMClient`；只做语言层改写，生成后仍过数值/条文号校验，失败回退模板 |
+| 官方核对 | SAMR 合同示范文本库 DOCX 核对 7 条（通用 1.5 / 15.2.1 / 15.2.2 / 15.3.1 / 1.1.1.1、专用 1.5 / 15.2）全部一致；其余 408 条未逐条核验 → `docs/corpus_verification.md` |
+
+未做（保持单 Agent，本轮不做）：V2 客户私有库/多租户/完整冲突门控/并列客户选择；合同语料尚未建检索评估集（C5 之外）。
+
+**下一步**：S-3.2 —— 合同检索评估集 + C5 与 pipeline 联动；B-17 真实密钥接入（用户配置）
 
 ---
 
@@ -111,10 +127,14 @@ engineering-compliance-agent/
 │        └─ 3.0.9.json                    # 已核对（verified=true，8 行）
 ├─ eval/
 │  ├─ cases_v0.json             # 22 条评估集（v0.6，含 required_facts）
+│  ├─ c5_cases.json             # 10 条 C5 条款冲突用例（synthetic 项目文件）
+│  ├─ day3_c5_report.md         # C5 裁决报告（expected/actual + trace）
 │  ├─ day1_baseline.md          # S-1 基线报告
 │  └─ day2_s2_report.md         # S-2 报告（生成 + 引用三校验）
 ├─ src/
 │  ├─ ingest/                   # parse_gb50300.py / parse_gb55032.py / parse_gf2017.py
+│  ├─ adjudicate/rules.py       # C5 条款冲突裁决（1.5 优先顺序/底线/专用优先，纯规则）
+│  ├─ generate/llm_client.py    # LLMClient（OpenAI-compatible）+ Mock，语言层改写
 │  ├─ retrieval/bm25.py         # BM25 + 元数据双路
 │  └─ generate/                 # schema.py（引用三校验）/ pipeline.py
 ├─ tests/
@@ -136,7 +156,14 @@ python src/ingest/parse_gb55032.py
 python tools/doc_text.py data/raw/GF-2017-0201.doc data/parsed/GF-2017-0201.raw.txt
 python src/ingest/parse_gf2017.py
 
-# 测试
+# C5 条款冲突裁决（10 条）
+python tools/build_c5_cases.py
+python tools/run_c5.py
+
+# GF-2017-0201 官方发布版抽样核对（B-24）
+python tools/verify_gf2017_samr.py
+
+# 测试（默认 mock LLM，不联网）
 python -m unittest discover -s tests -v
 ```
 

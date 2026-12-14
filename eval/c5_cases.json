@@ -1,0 +1,310 @@
+{
+  "version": "v0.1",
+  "note": "C5「条款冲突裁决」评估集（10 条）。项目侧文件均为合成（synthetic），非 GF-2017-0201 示范文本原文；标准侧条文引用已入库 chunk 原文。裁决由规则代码完成（src/adjudicate/rules.py），不调用 LLM。",
+  "cases": [
+    {
+      "id": "C5-01",
+      "title": "协议书 vs 通用条款：协议书约定质量保证金预留方式",
+      "query": "合同协议书约定质量保证金按签约合同价 3% 预留，通用条款 15.3.1 默认采用保函方式，冲突以哪个为准？",
+      "candidates": [
+        {
+          "ref": "SYNTH-C5-01#协议#六",
+          "doc_type": "agreement",
+          "clause_no": "六",
+          "text": "协议书六、合同文件构成：双方约定质量保证金采用工程款预留方式，按签约合同价的 3% 预留。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-11-01"
+        },
+        {
+          "authority": "contract_document",
+          "ref": "GF-2017-0201#通用#15.3.1",
+          "doc_type": "general_condition",
+          "clause_no": "15.3.1",
+          "text": "承包人提供质量保证金有以下三种方式： （1）质量保证金保函； （2）相应比例的工程款； （3）双方约定的其他方式。 除专用合同条款另有约定外，质量保证金原则上采用上述第（1）种方式。",
+          "synthetic": false,
+          "source": "GF-2017-0201 示范文本 / 已入库条文"
+        }
+      ],
+      "expected": {
+        "status": "decided",
+        "winner_ref": "SYNTH-C5-01#协议#六",
+        "rule": "R2-priority-order"
+      }
+    },
+    {
+      "id": "C5-02",
+      "title": "专用 vs 通用：专用条款约定质量保证金用工程款预留",
+      "query": "通用条款 15.3.1 默认质量保证金采用保函，专用条款 15.3.1 约定按工程款 3% 预留，以哪个为准？",
+      "candidates": [
+        {
+          "ref": "SYNTH-C5-02#专用#15.3.1",
+          "doc_type": "special_condition",
+          "clause_no": "15.3.1",
+          "text": "专用合同条款 15.3.1：质量保证金采用第（2）种方式，按工程款 3% 预留。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-11-01"
+        },
+        {
+          "authority": "contract_document",
+          "ref": "GF-2017-0201#通用#15.3.1",
+          "doc_type": "general_condition",
+          "clause_no": "15.3.1",
+          "text": "承包人提供质量保证金有以下三种方式： （1）质量保证金保函； （2）相应比例的工程款； （3）双方约定的其他方式。 除专用合同条款另有约定外，质量保证金原则上采用上述第（1）种方式。",
+          "synthetic": false,
+          "source": "GF-2017-0201 示范文本 / 已入库条文"
+        }
+      ],
+      "expected": {
+        "status": "decided",
+        "winner_ref": "SYNTH-C5-02#专用#15.3.1",
+        "rule": "R2b-special-over-general"
+      }
+    },
+    {
+      "id": "C5-03",
+      "title": "底线 vs 约定：专用条款取消主控项目，低于强制规范",
+      "query": "专用条款 12.3.1 约定检验批只按一般项目验收、不设主控项目，是否有效？",
+      "candidates": [
+        {
+          "ref": "SYNTH-C5-03#专用#12.3.1",
+          "doc_type": "special_condition",
+          "clause_no": "12.3.1",
+          "text": "专用合同条款 12.3.1：检验批质量仅按一般项目验收，不设主控项目。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-11-01",
+          "strictness": "lower"
+        },
+        {
+          "ref": "GB55032-2022#4.2.2",
+          "doc_type": "mandatory_standard",
+          "authority": "mandatory_standard",
+          "clause_no": "4.2.2",
+          "text": "检验批质量应按主控项目和一般项目验收,并应符合下列规定，1、主控项目和一般项目的确定应符合国家现行强制性工程建设规范和现行相关标准的规定。2，主控项目的质量经抽样检验应全部合格，3 一般项目的质量应符合国家现行相关标准的规定、4 应具有完整的施工操作依据和质量验收记录，",
+          "synthetic": false,
+          "source": "已入库标准条文"
+        }
+      ],
+      "expected": {
+        "status": "decided",
+        "winner_ref": "GB55032-2022#4.2.2",
+        "rule": "R1-mandatory-floor"
+      }
+    },
+    {
+      "id": "C5-04",
+      "title": "合同高于强制规范：专用条款加重检验批合格要求",
+      "query": "专用条款约定主控项目全部合格且一般项目合格点率不低于 95%，高于强制规范要求，是否有效？",
+      "candidates": [
+        {
+          "ref": "SYNTH-C5-04#专用#4.2.2",
+          "doc_type": "special_condition",
+          "clause_no": "4.2.2",
+          "text": "专用合同条款补充约定：检验批主控项目抽样检验全部合格，一般项目合格点率不低于 95%（严于现行标准）。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-11-01",
+          "strictness": "stricter"
+        },
+        {
+          "ref": "GB55032-2022#4.2.2",
+          "doc_type": "mandatory_standard",
+          "authority": "mandatory_standard",
+          "clause_no": "4.2.2",
+          "text": "检验批质量应按主控项目和一般项目验收,并应符合下列规定，1、主控项目和一般项目的确定应符合国家现行强制性工程建设规范和现行相关标准的规定。2，主控项目的质量经抽样检验应全部合格，3 一般项目的质量应符合国家现行相关标准的规定、4 应具有完整的施工操作依据和质量验收记录，",
+          "synthetic": false,
+          "source": "已入库标准条文"
+        }
+      ],
+      "expected": {
+        "status": "decided",
+        "winner_ref": "SYNTH-C5-04#专用#4.2.2",
+        "rule": "R1-contract-stricter"
+      }
+    },
+    {
+      "id": "C5-05",
+      "title": "合同 vs 推荐性标准：未约定采用 GB 50300 表 3.0.9 时按合同",
+      "query": "专用条款约定检验批抽样数量按合同附件执行、不适用 GB 50300 表 3.0.9，是否有效？",
+      "candidates": [
+        {
+          "ref": "SYNTH-C5-05#专用#12.3.1",
+          "doc_type": "special_condition",
+          "clause_no": "12.3.1",
+          "text": "专用合同条款 12.3.1：检验批抽样数量按合同附件一执行，不适用 GB 50300-2013 表 3.0.9 的最小抽样数量。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-11-01"
+        },
+        {
+          "ref": "GB50300-2013#3.0.9",
+          "doc_type": "recommended_standard",
+          "authority": "recommended_standard",
+          "clause_no": "3.0.9",
+          "text": "检验批抽样样本应随机抽取，满足分布均匀、具有代表性的要求，抽样数量应符合有关专业验收规范的规定。当采用计数抽样时，最小抽样数量应符合表 3.0.9 的要求。明显不合格的个体可不纳入检验批，但应进行处理，使其满足有关专业验收规范的规定，对处理的情况应予以记录并重新验收。",
+          "synthetic": false,
+          "source": "已入库标准条文",
+          "adopted_by_contract": false
+        }
+      ],
+      "expected": {
+        "status": "decided",
+        "winner_ref": "SYNTH-C5-05#专用#12.3.1",
+        "rule": "R3-rec-nonbinding"
+      }
+    },
+    {
+      "id": "C5-06",
+      "title": "事后补充协议：后签的补充协议变更预付款比例",
+      "query": "专用条款 12.2.1 约定预付款 10%，2026-12-01 签署的补充协议改为 15%，以哪个为准？",
+      "candidates": [
+        {
+          "ref": "SYNTH-C5-06#专用#12.2.1",
+          "doc_type": "special_condition",
+          "clause_no": "12.2.1",
+          "text": "专用合同条款 12.2.1：预付款支付比例为签约合同价的 10%。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-11-01"
+        },
+        {
+          "ref": "SYNTH-C5-06#补充协议#一",
+          "doc_type": "supplementary_agreement",
+          "clause_no": "12.2.1",
+          "text": "补充协议（2026-12-01 签署）：将专用合同条款 12.2.1 预付款支付比例调整为 15%。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-12-01",
+          "supplements": "special_condition"
+        }
+      ],
+      "expected": {
+        "status": "decided",
+        "winner_ref": "SYNTH-C5-06#补充协议#一",
+        "rule": "R4-latest-signed"
+      }
+    },
+    {
+      "id": "C5-07",
+      "title": "专用 1.5 改顺序：当事人另行约定文件优先顺序",
+      "query": "专用合同条款 1.5 另行约定了合同文件优先顺序（把补充协议排在专用条款之前），与通用条款 1.5 不一致，以哪个为准？",
+      "candidates": [
+        {
+          "authority": "contract_document",
+          "ref": "GF-2017-0201#通用#1.5",
+          "doc_type": "general_condition",
+          "clause_no": "1.5",
+          "text": "组成合同的各项文件应互相解释，互为说明。除专用合同条款另有约定外，解释合同文件的优先顺序如下： （1）合同协议书； （2）中标通知书（如果有）； （3）投标函及其附录（如果有）； （4）专用合同条款及其附件； （5）通用合同条款； （6）技术标准和要求； （7）图纸； （8）已标价工程量清单或预算书； （9）其他合同文件。 上述各项合同文件包括合同当事人就该项合同文件所作出的补充和修改，属于同一类内容的文件，应以最新签署的为准。 在合同订立及履行过程中形成的与合同有关的文件均构成合同文件组成部分，并根据其性质确定优先解释顺序。",
+          "synthetic": false,
+          "source": "GF-2017-0201 示范文本 / 已入库条文"
+        },
+        {
+          "ref": "SYNTH-C5-07#专用#1.5",
+          "doc_type": "special_condition",
+          "clause_no": "1.5",
+          "text": "专用合同条款 1.5：双方另行约定合同文件优先顺序为（1）合同协议书（2）补充协议（3）专用合同条款（4）通用合同条款（5）中标通知书（6）投标函及其附录（7）技术标准和要求（8）图纸（9）已标价工程量清单。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-11-01"
+        }
+      ],
+      "expected": {
+        "status": "decided",
+        "winner_ref": "SYNTH-C5-07#专用#1.5",
+        "rule": "R2b-special-over-general"
+      }
+    },
+    {
+      "id": "C5-08",
+      "title": "中标通知书 vs 专用条款：保证金比例不一致",
+      "query": "中标通知书载明质量保证金 3%，专用条款 15.3.1 约定 5%，以哪个为准？",
+      "candidates": [
+        {
+          "ref": "SYNTH-C5-08#中标通知书",
+          "doc_type": "letter_of_acceptance",
+          "clause_no": "中标通知书",
+          "text": "中标通知书：质量保证金为签约合同价的 3%。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-10-20"
+        },
+        {
+          "ref": "SYNTH-C5-08#专用#15.3.1",
+          "doc_type": "special_condition",
+          "clause_no": "15.3.1",
+          "text": "专用合同条款 15.3.1：质量保证金为签约合同价的 5%。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-11-01"
+        }
+      ],
+      "expected": {
+        "status": "decided",
+        "winner_ref": "SYNTH-C5-08#中标通知书",
+        "rule": "R2-priority-order"
+      }
+    },
+    {
+      "id": "C5-09",
+      "title": "图纸 vs 已标价工程量清单：混凝土强度等级不一致",
+      "query": "图纸标注二层梁混凝土强度等级 C35，已标价工程量清单写 C30，以哪个为准？",
+      "candidates": [
+        {
+          "ref": "SYNTH-C5-09#图纸#结构-03",
+          "doc_type": "drawings",
+          "clause_no": "结构-03",
+          "text": "结构图 S-03 注明：二层梁混凝土强度等级 C35。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-09-01"
+        },
+        {
+          "ref": "SYNTH-C5-09#清单#A.1",
+          "doc_type": "priced_boq",
+          "clause_no": "A.1",
+          "text": "已标价工程量清单 A.1：二层梁混凝土强度等级 C30。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-10-10"
+        }
+      ],
+      "expected": {
+        "status": "decided",
+        "winner_ref": "SYNTH-C5-09#图纸#结构-03",
+        "rule": "R2-priority-order"
+      }
+    },
+    {
+      "id": "C5-10",
+      "title": "规则无法判定：同类型同日签署的两份专用条款补充约定冲突",
+      "query": "两份 2026-12-01 同日签署的专用条款补充约定（预付款 10% 与 15%）均未注明先后顺序，以哪个为准？",
+      "candidates": [
+        {
+          "ref": "SYNTH-C5-10#专用#补充一",
+          "doc_type": "special_condition",
+          "clause_no": "12.2.1",
+          "text": "专用条款补充约定一（2026-12-01）：预付款比例 10%。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-12-01"
+        },
+        {
+          "ref": "SYNTH-C5-10#专用#补充二",
+          "doc_type": "special_condition",
+          "clause_no": "12.2.1",
+          "text": "专用条款补充约定二（2026-12-01）：预付款比例 15%。",
+          "synthetic": true,
+          "source": "合成项目文件（synthetic）——为 C5 评估构造，非 GF-2017-0201 原文",
+          "issued_at": "2026-12-01"
+        }
+      ],
+      "expected": {
+        "status": "pending_v2",
+        "winner_ref": null,
+        "rule": "R4-tie"
+      }
+    }
+  ]
+}
