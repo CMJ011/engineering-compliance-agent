@@ -1,0 +1,41 @@
+{
+  "version": "v0.1",
+  "note": "人工标注（source=manual）：为平台核心条文补 requirement_key + 结构化 strictness，供 P2 两库更严比较；未标注条文 requirement_key/strictness 保持 null（不硬判 → conflict）。C5T synthetic 用例中的标注不进入本文件。",
+  "direction_semantics": {
+    "min": "数值越大越严（如最小抽样数量：8 → 10 更严）",
+    "max": "数值越小越严（如错判概率：5% → 3% 更严）",
+    "ordinal": "ordinal 越小越严（用于非数值的严格度排序）"
+  },
+  "annotations": [
+    {
+      "chunk_id": "GB50300-2013#3.0.9",
+      "requirement_key": "inspection_batch_min_sample",
+      "strictness": {"direction": "min", "value": 8, "unit": "件", "condition": "检验批容量 91~150 的最小抽样数量", "source": "manual"},
+      "note": "表 3.0.9（verified=true）：容量 91~150 → 最小抽样数量 8"
+    },
+    {
+      "chunk_id": "GB50300-2013#3.0.10",
+      "requirement_key": "sampling_error_probability",
+      "strictness": {"direction": "max", "value": 5, "unit": "%", "condition": "主控项目错判概率α和漏判概率β", "source": "manual"},
+      "note": "3.0.10：主控项目 α、β 均不宜超过 5%"
+    },
+    {
+      "chunk_id": "GF-2017-0201#通用#15.2.1",
+      "requirement_key": "defect_liability_period",
+      "strictness": {"direction": "max", "value": 24, "unit": "月", "condition": "缺陷责任期上限", "source": "manual"},
+      "note": "通用 15.2.1：缺陷责任期最长不超过 24 个月"
+    },
+    {
+      "chunk_id": "GF-2017-0201#通用#7.3.2",
+      "requirement_key": "commencement_notice_lead_days",
+      "strictness": {"direction": "min", "value": 7, "unit": "天", "condition": "开工通知提前天数", "source": "manual"},
+      "note": "通用 7.3.2：监理人应在计划开工日期 7 天前发出开工通知"
+    },
+    {
+      "chunk_id": "GB55032-2022#4.2.2",
+      "requirement_key": "inspection_batch_acceptance",
+      "strictness": {"ordinal": 1, "unit": "ordinal", "condition": "检验批验收严格度（主控项目全部合格为最严基准）", "source": "manual"},
+      "note": "强制底线（GB55032 4.2.2）：主控项目抽样检验全部合格；ordinal=1 为强制底线严格度基准"
+    }
+  ]
+}

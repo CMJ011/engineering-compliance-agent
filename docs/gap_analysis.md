@@ -1,6 +1,6 @@
 # V2 Gap Analysis 与最小可演示方案（Phase 0：只设计，不实现）
 
-> 状态：**V2 Phase 0 设计定稿 + P1 租户骨架 + P2 两库检索合并已完成（2026-12-14）**；**P3 待开始**（完整 gate=conflict 输出 / 客户选择 / 决策日志）。
+> 状态：**V2 Phase 0 设计定稿 + P1 租户骨架 + P2 两库检索合并 + P2.5 端到端接线已完成（2026-12-14，155 tests）**；**P3 待开始**（完整 gate=conflict 输出 / 客户选择 / 决策日志）。
 > 约束：V2 仍**保持单 Agent**（节点 / 模块分层，不引入多 Agent，理由见 §9）。
 > 基线：v0.8（S-3.2 收尾）—— 索引 538（规范 124 + 合同 414）；标准 22 条无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）；
 > C5 规则裁决 10/10（独立报告，未接入 pipeline）；B-25 合同问答 10/10；B-17 LLM live 通过（deepseek-flash）；SAMR 核对 13/402。
@@ -56,7 +56,7 @@
 | 规则 | 内容 |
 |---|---|
 | **R0-1 强制底线** | `authority_level=mandatory_engineering_code`（GB 55032 等强制性工程建设规范）始终有效；任何库、任何约定都不得低于底线 |
-| **R0-2 约束力来源** | 推荐性国标 / 地方标准 / 企业标准**只有被合同、设计文件或主管部门明确采用（`contract_included=true` 或 `adopted_by`）或依规适用时才作约束性依据**；否则为 `advisory`（参考），**不自动胜出** |
+| **R0-2 约束力来源（P2.5 统一口径）** | **平台推荐性国标默认「参考」**：可参与同等适用下的更严比较，但胜出时必须标「推荐性」（`binding_status=recommended` + warning `recommended_standard_advisory`）；**客户未标记上传规范** → 仅 `advisory`（不自动胜出）；**甲方明确要求优先于推荐性标准**（但不得低于强制底线）；**低于强制底线不可采用**（`admissible=false`）。推荐性国标 / 地方标准 / 企业标准须被合同、设计文件或主管部门明确采用（`contract_included=true` 或 `adopted_by`）或依规适用才作约束性依据 |
 | **R0-3 企业标准未纳入合同** | 客户企业标准未纳入合同 → `advisory`，不能自动压过平台标准/合同约定；要胜出必须走 `conflict` 并列 + 客户选择 |
 | **R0-4 可采性（2026-12-14 修订）** | **来源权威性 / 可采性 与 文本核验状态 分离**：<br>· `status != in_force`（过期/被替代）、`jurisdiction` 不适用 → 排除；<br>· **`manual_review` 才阻断**（人工待复核 → 不可采）；<br>· **`unverified` 不排除**：平台权威来源（`tenant_id=platform`，含 GB 55032 强制底线、GF 合同）**不得仅因 unverified 被排除**；**`unverified` 只是质量警告，任何规则不得据此排除平台强制底线**（强制规范底线**永不被核验字段过滤**）；<br>· 客户上传 `unverified` → 可作参考 / 甲方要求，但必须带警告；<br>· 若用户明确追问被排除条，进 `conflict` 并标原因，不静默采用 |
 | **R0-5 同标准同版本重复** | 同一标准号 + 同一版本同时存在于平台库与私有库 → **平台优先**（平台为权威文本）；客户副本标 `duplicate_of=<平台 chunk_id>`、`duplicate_status=duplicate`，不进入并列候选 |
@@ -97,6 +97,7 @@
 - **输出必含字段**（应用了甲方要求时）：
   - `client_requirement_applied: bool` —— 本次结论是否按甲方明确要求得出；
   - `standard_reminders[]` —— 相关规范提醒：`{ref, doc_id, clause_no, relation: "stricter"|"looser"|"contract_conflict"|"tender_conflict", note}`（更严 / 更宽 / 合同冲突 / 招标冲突，供甲方知晓风险）；
+  - **合同/招标冲突识别口径（MVP，P2.5）**：`contract_conflict` / `tender_conflict` 由**人工 manifest 标记**（`tenants/<id>/client_requirements.json`，`tenant_admin.py mark --contract-conflict / --tender-conflict`，或后续基于 `requirement_key` 的检测）；**MVP 不伪装成自动检测**（backlog V2-19）；
   - `client_requirement: {requirement_id, requirement_source, issued_by, issued_at, written}` —— 留痕（口头要求 `written=false` 时附「请补书面确认」提示）。
 - **未标记为甲方要求的上传规范**：仅 `advisory`（参考），输出 `ask_adopt: true` 询问「是否采纳为甲方要求？」；未确认前不按甲方要求执行、不自动胜出。
 - **评估**：C5 已建 10 条（C5-01~10，合同文件间冲突，`eval/c5_cases.json`）；V2 扩展 **C5-tenant**（客户规范 vs 平台规范，见 §5）。
@@ -168,15 +169,16 @@
 | `conflict.options[]` | `{option_id, ref, tenant_id, text, clause_no, doc:{doc_id,title,number,version,issuer,effective_from,effective_to,jurisdiction}, authority_level, binding_status, verification_status, source, admissible, admissible_reason}` |
 | `alternatives[]` | 并列/备选项（非冲突时也可用），字段同上（精简） |
 | `decision_log` | `data/runtime/decisions/<tenant_id>/<YYYY-MM-DD>.jsonl`（`.gitignore`）：`{decision_id, ts, tenant_id, trace_id, query, gate, conflict_options[], chosen_option_id, chosen_by, reason, citations[], latency_ms}` |
-| CLI（最小） | `python tools/run_v2_query.py --tenant <id> --query "..."`；`python tools/run_v2_choose.py --decision <id> --option <OPT-1> --by <who> --reason "..."` |
+| CLI（最小） | `python tools/run_v2_query.py --tenant <id> --query "..."`（P2.5 已实现）；`python tools/tenant_admin.py mark <id> --chunk <cid> --source client_instruction --id CR-01 --by 甲方代表 --at 2026-12-01 --written true [--contract-conflict] [--tender-conflict]`（P2.5）；`python tools/run_v2_choose.py --decision <id> --option <OPT-1> --by <who> --reason "..."` |
 | HTTP（可选，后续） | `POST /v2/query`（Header `X-Tenant-Id`）/ `POST /v2/decisions/{id}/choose` |
 
-## 8. 分阶段实施计划（P1、P2 已完成；P3 待开始；每阶段独立验收）
+## 8. 分阶段实施计划（P1、P2、P2.5 已完成；P3 待开始；每阶段独立验收）
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
-| **P1 租户骨架（已完成）** | chunk schema v2 回填（`tenant_id="platform"` + `source_type` 持久化 + `version/mandatory/contract_included/verification_status/official_verified/verification_scope/binding_status/issuer/scope/requirement_key/strictness/duplicate_of/duplicate_status/client_requirement/requirement_source/requirement_id/issued_by/issued_at/written`）；`tenants/<id>/` 目录 + 租户管理；`load_corpus(tenant_id)`、`load_support_corpus(tenant_id)` **强制过滤**；`tenants/` 与 `data/runtime/` 进 `.gitignore`；R0-4 `admissibility()` 纯函数（**P2 已接入 `merge_candidates`**）；T 组测试 + 可采性测试 | **已通过**：133 tests（含 C-33 护栏；当前总计 145）；既有 42 条评估无退化；T 组 11 条 + 可采性/元数据 13 条：GB55032 强制底线不因 unverified 排除、manual_review 阻断、客户 unverified 可采带警告、平台 chunk 均有 source_type |
-| **P2 两库检索合并（已完成）** | `src/v2/search.py::search_libraries` + `src/v2/merge.py::merge_candidates`（隔离守卫 → 适用性 → R0-4 可采性 → 同版本去重/版本 → R0-8 甲方明确要求 → R5 更严 → 互补/拒答）；输出 `gate_hint` + `decision_trace`；平台不收录地方/企业标准 | **已通过**：C5-tenant **14/14**（`eval/c5_tenant_cases.json`，全部 synthetic）；「两边都无 → fallback，不用相似替代」通过；旧 42 条不退化；**145 tests** |
+| **P1 租户骨架（已完成）** | chunk schema v2 回填（`tenant_id="platform"` + `source_type` 持久化 + `version/mandatory/contract_included/verification_status/official_verified/verification_scope/binding_status/issuer/scope/requirement_key/strictness/duplicate_of/duplicate_status/client_requirement/requirement_source/requirement_id/issued_by/issued_at/written`）；`tenants/<id>/` 目录 + 租户管理；`load_corpus(tenant_id)`、`load_support_corpus(tenant_id)` **强制过滤**；`tenants/` 与 `data/runtime/` 进 `.gitignore`；R0-4 `admissibility()` 纯函数（**P2 已接入 `merge_candidates`**）；T 组测试 + 可采性测试 | **已通过**：133 tests（含 C-33 护栏；当前总计 155）；既有 42 条评估无退化；T 组 11 条 + 可采性/元数据 13 条：GB55032 强制底线不因 unverified 排除、manual_review 阻断、客户 unverified 可采带警告、平台 chunk 均有 source_type |
+| **P2 两库检索合并（已完成）** | `src/v2/search.py::search_libraries` + `src/v2/merge.py::merge_candidates`（隔离守卫 → 适用性 → R0-4 可采性 → 同版本去重/版本 → R0-8 甲方明确要求 → R5 更严 → 互补/拒答）；输出 `gate_hint` + `decision_trace`；平台不收录地方/企业标准 | **已通过**：C5-tenant **14/14**（`eval/c5_tenant_cases.json`，全部 synthetic）；「两边都无 → fallback，不用相似替代」通过；旧 42 条不退化；**145 tests（P2 时点）** |
+| **P2.5 端到端接线（已完成）** | Pipeline 租户路径 `_run_v2`：`search_libraries` + `merge_candidates` 接线（**平台-only 路径不变**；保留标准/合同 `domain()` 路由）；`gate_hint=conflict_required` → 安全状态 `gate=fallback`（**不强行输出单一答案**，完整冲突输出留 P3）；甲方要求入口 `src/tenancy/requirements.py` + `tenant_admin.py mark`（`tenants/<id>/client_requirements.json`；**未标记上传仍 advisory，不自动假设上传即甲方要求**）；平台标注 `data/annotations/requirements_v0.json`（人工 5 条核心事项：GB50300 3.0.9 / 3.0.10、GF2017 通用 15.2.1 / 7.3.2、GB55032 4.2.2；其余保持 null → conflict；C5T synthetic 不进标注）；租户路径**不调用外部 LLM**（私有内容默认不外发）；`tools/run_v2_query.py` 最小 CLI | **已通过**：`tests/test_v2_p25.py` 10 条（真实平台 chunk + 租户 fixture 端到端：未标记 advisory / 标记后甲方要求胜出 / conflict_required 安全状态 / 低于强制底线 blocked / 平台-only 路径不变；manifest 往返；真实平台条文标注后可比较）；**155 tests**；C5T-13 增 `recommended_standard_advisory` + `winner_binding_status` 断言；既有 42 条基线无退化 |
 | **P3 冲突并列 + 客户选择 + 决策日志** | 冲突检测接入 pipeline 输出 `gate=conflict`；`options[]` 全字段（含 `admissible=false` 标不可采用）；选择写 JSONL 决策日志；C5 原 10 条在 V2 模式下继续通过 | 冲突时无单一结论（红线）；低于底线选项不可选（红线）；决策日志可按 `decision_id` 回放；C5 10/10 |
 | **P4 隐私开关 + 收尾** | 私有内容默认不外发 LLM（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE` 默认 false；本地 Ollama 放行）；脱敏日志；README/gap 同步；最终报告 | `P` 组测试：默认外部 LLM 调用 0 次（mock 断言）；显式开启才调用；密钥/ PII 不落日志；旧评估 + 新评估全绿 |
 

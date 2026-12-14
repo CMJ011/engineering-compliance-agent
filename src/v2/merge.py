@@ -317,11 +317,15 @@ def merge_candidates(platform_candidates, tenant_candidates, tenant_id, query=""
             "requirement_key": key,
             "ref": win.get("chunk_id"),
             "client_requirement_applied": is_client_win,
+            "binding_status": win.get("binding_status"),
             "doc_id": win.get("doc_id"),
             "clause_no": win.get("clause_no"),
             "text": win.get("text"),
             "warnings": win.get("_warnings", []),
         })
+        # R0-2 统一：平台推荐性国标默认「参考」参与更严比较，须标记为推荐性
+        if not is_client_win and win.get("binding_status") == "recommended":
+            warnings.append("recommended_standard_advisory")
         trace.append({"step": "resolve", "requirement_key": key, "winner": win.get("chunk_id"),
                       "client_requirement_applied": is_client_win})
 
@@ -354,7 +358,7 @@ def merge_candidates(platform_candidates, tenant_candidates, tenant_id, query=""
         "blocked": blocked,
         "duplicates": duplicates,
         "excluded": excluded,
-        "warnings": warnings,
+        "warnings": list(dict.fromkeys(warnings)),
         "trace": trace + [{"step": "final", "gate_hint": gate_hint,
                            "winners": len(winners)}],
     }

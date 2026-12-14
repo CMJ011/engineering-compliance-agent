@@ -33,6 +33,9 @@ def evaluate(case, ctx):
         "ask_adopt": r["ask_adopt"] == exp["ask_adopt"],
         "reminder_relations": got_rels == sorted(set(exp["reminder_relations"])),
         "warnings": all(w in r["warnings"] for w in exp["warnings_contains"]),
+        "winner_binding_status": (set(w.get("binding_status") for w in r["winners"])
+                                  == set(exp.get("winner_binding_status",
+                                                 [w.get("binding_status") for w in r["winners"]]))),
     }
     return r, checks, got_winners, got_rels
 

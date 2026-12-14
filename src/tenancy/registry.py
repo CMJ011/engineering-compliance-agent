@@ -68,7 +68,7 @@ def list_tenants():
 
 
 def delete_tenant(tenant_id):
-    """删除 raw/parsed/index/logs + 决策日志目录；返回被删除的路径列表。"""
+    """删除 raw/parsed/index/logs + client_requirements.json + 决策日志目录；返回被删除的路径列表。"""
     paths = tenant_paths(tenant_id)
     removed = []
     for k in SUBDIRS + ("decisions",):
@@ -77,7 +77,8 @@ def delete_tenant(tenant_id):
             shutil.rmtree(p)
             removed.append(str(p))
     base = paths["base"]
-    if base.exists() and not any(base.iterdir()):
-        base.rmdir()
+    if base.exists():
+        # 客户私有数据（含 client_requirements.json 等 manifest）一并删除，避免残留
+        shutil.rmtree(base)
         removed.append(str(base))
     return removed

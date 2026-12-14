@@ -33,10 +33,10 @@
 | B-13 | 图纸识别 / BIM | 与问答链路无关，明确不做 |
 | B-14 | 真实施工组织设计网络抓取 | 涉密与版权，明确不做 |
 
-## V2 · 设计定稿 + P1/P2 已完成（2026-12-14；P3 待开始）
+## V2 · 设计定稿 + P1/P2/P2.5 已完成（2026-12-14；P3 待开始）
 
 > 详见 `docs/gap_analysis.md`（一页设计 / 两库 / 检索规则 / 冲突处理 / schema / 评估 / 分阶段计划 / 风险验收）。
-> 状态：**Phase 0 设计定稿；P1 租户骨架（C-30/C-32/C-33）+ P2 两库检索合并（C-34）已完成；P3 待指令**；保持单 Agent。
+> 状态：**Phase 0 设计定稿；P1 租户骨架（C-30/C-32/C-33）+ P2 两库检索合并（C-34）+ P2.5 端到端接线（C-35）已完成；P3 待指令**；保持单 Agent。
 
 | ID | 事项 | 状态 |
 |---|---|---|
@@ -57,20 +57,23 @@
 | V2-9 | 评估扩展 **C5-tenant**（客户规范 vs 平台规范 8~10 条）+ **T 组**（租户隔离 ≥5）+ **P 组**（隐私 ≥4） | 设计定稿（P2~P4） |
 | V2-10 | 最小实现边界：本地目录租户；不做账号体系 / 上传 UI / 多租户 SaaS | 设计定稿 |
 | V2-11 | schema v2 增字段：`requirement_key`、结构化 `strictness`（direction/value/unit/condition 或 ordinal + source manual/synthetic/rule；缺失 → conflict，不硬判）、`issuer`、`scope`、`duplicate_of`/`duplicate_status` | 设计定稿；**P1 平台库已回填**（strictness/requirement_key 回填为 null） |
-| V2-12 | **R0 可采性规则**：R0-1 强制底线；R0-2 推荐/地方/企业标准仅被合同/设计/主管部门明确采用或依规适用才作约束（否则 advisory）；R0-3 企业标准未纳入合同 → advisory/进 conflict；R0-4 可采性（2026-12-14 修订）：**unverified 不排除**（平台权威来源 / 强制底线永不被 unverified 过滤）、**manual_review 阻断**、**非现行（status != in_force）排除**（甲方明确指定版本除外并提醒）、不适用 jurisdiction 排除；R0-5 同标准同版本平台优先、客户副本标 duplicate；R0-6 版本冲突 → conflict；R0-7 strictness 缺失 → conflict | 设计定稿（P2 实现） |
+| V2-12 | **R0 可采性规则**：R0-1 强制底线；R0-2（P2.5 统一）：平台推荐性国标默认参考、可参与同等适用下更严比较并标「推荐性」（`recommended_standard_advisory`）；客户未标记上传规范仅 advisory；甲方明确要求优先于推荐性标准；低于强制底线不可采用；推荐/地方/企业标准须被合同/设计/主管部门明确采用或依规适用才作约束；R0-3 企业标准未纳入合同 → advisory/进 conflict；R0-4 可采性（2026-12-14 修订）：**unverified 不排除**（平台权威来源 / 强制底线永不被 unverified 过滤）、**manual_review 阻断**、**非现行（status != in_force）排除**（甲方明确指定版本除外并提醒）、不适用 jurisdiction 排除；R0-5 同标准同版本平台优先、客户副本标 duplicate；R0-6 版本冲突 → conflict；R0-7 strictness 缺失 → conflict | 设计定稿（P2 实现） |
 | V2-13 | 租户安全与生命周期：`tenant_id` 白名单 `[a-z0-9_-]{1,32}`、禁止私有租户用 `platform`、路径穿越防护、`tenants/` 与 `data/runtime/decisions/` 进 `.gitignore`、删除租户命令 | **P1 已实现（C-30）** |
 | V2-14 | MVP 输入范围：文本层 PDF/docx/txt/JSONL；扫描件 OCR 不做，失败进 manual_review | 设计定稿 |
 | V2-15 | 评估扩展用例：C5-tenant 12~14；T 组 ≥7；P 组 ≥5 | **C5-tenant 14 条已建并通过（C-34）**；T 组 11 条（P1）；P 组待 P4 |
-| V2-16 | **甲方明确要求**（非强制范围内按甲方明确要求执行；**优先级：强制规范底线 > 甲方明确要求 > 无甲方要求时同等适用取更严**）：schema `client_requirement` / `requirement_source`(contract/tender/design_change/client_instruction/enterprise_standard/oral) / `requirement_id` / `issued_by` / `issued_at` / `written`；输出必含 `client_requirement_applied` + `standard_reminders[]`（更严/更宽/合同冲突/招标冲突）；低于强制底线 → `admissible=false` 不能作合规结论；口头要求 → 记录并提示补书面确认；与合同/招标冲突 → 按甲方展示并提示书面变更/确认；未标记为甲方要求的上传规范 → 仅参考（advisory）并询问是否采纳 | 设计定稿；**P1 平台库已回填 6 字段默认值** |
+| V2-16 | **甲方明确要求**（非强制范围内按甲方明确要求执行；**优先级：强制规范底线 > 甲方明确要求 > 无甲方要求时同等适用取更严**）：schema `client_requirement` / `requirement_source`(contract/tender/design_change/client_instruction/enterprise_standard/oral) / `requirement_id` / `issued_by` / `issued_at` / `written`；输出必含 `client_requirement_applied` + `standard_reminders[]`（更严/更宽/合同冲突/招标冲突）；低于强制底线 → `admissible=false` 不能作合规结论；口头要求 → 记录并提示补书面确认；与合同/招标冲突 → 按甲方展示并提示书面变更/确认；未标记为甲方要求的上传规范 → 仅参考（advisory）并询问是否采纳 | 设计定稿；P1 平台库已回填 6 字段默认值；**P2.5 已实现 manifest 入口 `src/tenancy/requirements.py` + `tenant_admin.py mark`（`tenants/<id>/client_requirements.json`）** |
 | V2-17 | **同标准版本规则**：同版本 → 平台已核验文本优先（仅解决底本，客户副本标 duplicate）；不同版本 + 甲方明确版本 → 按甲方版本 + 提醒现行/失效；不同版本无明确要求 → 按现行 `status=in_force`，判不了 → `conflict` | 设计定稿（P2） |
-| V2-18 | C5-tenant 扩至 **12~14 条**：甲方更宽（仍高于底线）/ 低于强制底线 / 口头要求 / 与合同·招标冲突 / 未标记规范 / 同版本副本 / 不同版本 / 未入合同企业标准 / 无 strictness / 版本冲突 | 待建（P2~P3） |
+| V2-18 | C5-tenant 扩至 **12~14 条**：甲方更宽（仍高于底线）/ 低于强制底线 / 口头要求 / 与合同·招标冲突 / 未标记规范 / 同版本副本 / 不同版本 / 未入合同企业标准 / 无 strictness / 版本冲突 | **已建并通过（C-34，14 条全 synthetic，14/14）**；C5T-13 在 P2.5 补 R0-2「推荐性」断言 |
+| V2-19 | **contract_conflict / tender_conflict 自动检测**（基于 `requirement_key` 或条款语义比对） | **未做（MVP 用人工 manifest 标记，不伪装自动检测）** |
+| V2-20 | **平台标注覆盖扩展**（当前仅 5 条人工标注：GB50300 3.0.9 / 3.0.10、GF2017 通用 15.2.1 / 7.3.2、GB55032 4.2.2；其余 571 条 `requirement_key/strictness` 仍为 null → 不硬判） | 设计内：未标注进 conflict；扩展标注待后续 |
 
-### V2 实施阶段（P1、P2 已完成；P3 待开始）
+### V2 实施阶段（P1、P2、P2.5 已完成；P3 待开始）
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | P1 | 租户骨架 + schema v2 回填 + 隔离测试骨架 | 既有 42 条不退化；T 组：跨租户/平台误收 = 0 |
 | P2 | 两库检索合并（同时检索→适用性→R0-4→去重/版本→R0-8 甲方要求→R5 更严→互补/拒答） | **已完成（C-34，2026-12-14）**：`src/v2/search.py` + `src/v2/merge.py`；C5-tenant **14/14**；无相似替代 fallback 测试通过；145 tests |
+| P2.5 | 端到端接线（Pipeline 租户路径 + manifest 入口 + 平台标注 + R0-2 统一） | **已完成（C-35，2026-12-14）**：`pipeline._run_v2`（平台-only 不变，conflict_required → 安全状态 fallback）；`src/tenancy/requirements.py` + `tenant_admin.py mark`；`data/annotations/requirements_v0.json` 5 条；`tests/test_v2_p25.py` 10 条 → **155 tests**；C5-tenant 14/14；42 条基线无退化 |
 | P3 | 冲突并列 + 客户选择 + 决策日志 | 冲突无单一结论；底线以下不可选；C5 10/10 |
 | P4 | 隐私开关 + 收尾文档 | P 组：默认外发 LLM = 0；既有+新评估全绿 |
 
@@ -164,10 +167,11 @@
 | C-31 | **Phase 0 甲方要求补充** | `docs/gap_analysis.md`：R0-8 甲方明确要求（优先级 **强制底线 > 甲方明确要求 > 更严**）、§2.2 版本/副本规则、schema 6 字段（client_requirement/requirement_source/requirement_id/issued_by/issued_at/written）、输出 `client_requirement_applied` + `standard_reminders[]`、C5-tenant 扩至 12~14 条；`backfill_schema_v2.py` 回填 6 字段默认值（平台 576 条），T 组断言补齐 |
 | C-30 | **V2 P1 租户骨架** | 新增 `src/tenancy/registry.py`（tenant_id 白名单 `[a-z0-9_-]{1,32}`、禁私有 `platform`、路径穿越防护、create/list/delete）；`load_corpus(tenant_id)`/`load_support_corpus(tenant_id)` 必填强制过滤；平台库禁止 `client_*` / 私有库必须 `client_*` / 跨租户 chunk 报错；`tools/backfill_schema_v2.py` 回填 576 条平台 chunk；`tools/tenant_admin.py` CLI；`.gitignore` 加 `tenants/` 与 `data/runtime/`；`tests/test_v2_tenancy.py` 11 条（跨租户/平台误收/非法 id/穿越/删租户后不可检索/字段枚举）；122 tests 全绿 |
 
-> P1（133 tests）与 P2 已通过（145 tests）：`search_libraries` + `merge_candidates` + C5-tenant 14/14；**P3 待指令**（完整 `gate=conflict` 输出 / 客户选择 / 决策日志）；P3/P4 未开始。
+> P1（133 tests）、P2（145 tests）与 P2.5 已通过（155 tests）：`pipeline._run_v2` 接线 + 甲方要求 manifest + 平台标注 5 条 + R0-2 统一；**P3 待指令**（完整 `gate=conflict` 输出 / 客户选择 / 决策日志）；P3/P4 未开始。
 
 ## V2 Phase 2 已关闭（2026-12-14）
 
 | ID | 事项 | 结果 |
 |---|---|---|
 | C-34 | **V2 P2 两库检索合并 + R0-8/R5 + C5-tenant** | `src/v2/search.py::search_libraries(tenant_id, query)`：平台库 + 当前租户库同时检索（不设私有优先；平台库无 `client_*`；隔离守卫抛错）；`src/v2/merge.py::merge_candidates()`：适用性 → R0-4 可采性（unverified 不排除、manual_review 阻断、甲方指定旧版放行+提醒）→ 同版本去重（平台优先/duplicate）→ 版本（甲方指定版本/现行/冲突）→ R0-8 甲方明确要求（强制底线 > 甲方要求 > 无甲方要求取更严；`client_requirement_applied` + `standard_reminders[]` 含 stricter/looser/contract_conflict/tender_conflict/version_status；口头要求 warning；口头/书面冲突提示；未标记上传 advisory + `ask_adopt`）→ R5 严格度（仅 `requirement_key` + 结构化 `strictness`+有效 source；缺失 → conflict_required）→ 缺口互补 → 两边都无 fallback；输出 `gate_hint`（含 `conflict_required`）+ `decision_trace`；**P3 完整 gate=conflict/客户选择/决策日志未做**；`eval/c5_tenant_cases.json` 14 条全部 synthetic，C5-tenant **14/14**；`tests/test_v2_p2.py` 14 条 + 既有全部 → **145 tests** |
+| C-35 | **V2 P2.5 端到端接线 + manifest + 平台标注** | Pipeline 租户路径 `_run_v2`：`search_libraries` + `merge_candidates`（平台-only 路径不变；保留标准/合同 `domain()` 路由；`conflict_required` → 安全状态 `gate=fallback`，不强行单一答案）；`src/tenancy/requirements.py`（`tenants/<id>/client_requirements.json` 读写 + `apply_manifest` 接入 `load_corpus/load_support_corpus`；未标记仍 advisory）；`tenant_admin.py mark`（`--source/--id/--by/--at/--written/--contract-conflict/--tender-conflict/--unmark`）；`data/annotations/requirements_v0.json` 人工 5 条平台标注（GB50300 3.0.9 / 3.0.10、GF2017 通用 15.2.1 / 7.3.2、GB55032 4.2.2；`backfill_schema_v2.py` 应用）；R0-2 统一（推荐性国标参考 + `recommended_standard_advisory` + `binding_status`；C5T-13 同步）；`delete_tenant` 一并删除 manifest；`tools/run_v2_query.py`；`tests/test_v2_p25.py` 10 条 → **155 tests OK**；C5-tenant 14/14；`run_baseline/s2/b25/c5` 无退化 |

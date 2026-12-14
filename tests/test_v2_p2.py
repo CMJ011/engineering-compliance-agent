@@ -152,6 +152,9 @@ class TestC5TenantCases(unittest.TestCase):
                              sorted(set(exp["reminder_relations"])), cid)
             for w in exp["warnings_contains"]:
                 self.assertIn(w, r["warnings"], cid)
+            if "winner_binding_status" in exp:
+                self.assertEqual([w.get("binding_status") for w in r["winners"]],
+                                 exp["winner_binding_status"], cid)
             self.assertTrue(r["trace"], cid)
 
     def test_conflict_cases_only_hint_not_full_output(self):

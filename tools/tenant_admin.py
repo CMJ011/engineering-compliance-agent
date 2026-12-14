@@ -16,6 +16,8 @@ sys.path.insert(0, str(ROOT))
 
 from src.tenancy.registry import (create_tenant, delete_tenant, list_tenants,  # noqa: E402
                                   tenant_paths)
+from src.tenancy.requirements import mark_requirement  # noqa: E402
+from src.v2.search import clear_cache  # noqa: E402
 
 
 def main():
@@ -28,6 +30,19 @@ def main():
     d.add_argument("tenant_id")
     p = sub.add_parser("paths")
     p.add_argument("tenant_id")
+    m = sub.add_parser("mark")
+    m.add_argument("tenant_id")
+    m.add_argument("--chunk", required=True, help="tenant 私有库 chunk_id")
+    m.add_argument("--source", default="client_instruction",
+                   choices=("contract", "tender", "design_change", "client_instruction",
+                            "enterprise_standard", "oral"))
+    m.add_argument("--id", dest="requirement_id", default=None)
+    m.add_argument("--by", dest="issued_by", default=None)
+    m.add_argument("--at", dest="issued_at", default=None)
+    m.add_argument("--written", choices=("true", "false"), default="true")
+    m.add_argument("--contract-conflict", action="store_true")
+    m.add_argument("--tender-conflict", action="store_true")
+    m.add_argument("--unmark", action="store_true")
     a = ap.parse_args()
     try:
         if a.cmd == "list":
@@ -45,6 +60,20 @@ def main():
         if a.cmd == "delete":
             removed = delete_tenant(a.tenant_id)
             print("deleted:", a.tenant_id, "(%d paths)" % len(removed))
+            return 0
+        if a.cmd == "mark":
+            fields = {
+                "requirement_source": a.source,
+                "requirement_id": a.requirement_id,
+                "issued_by": a.issued_by,
+                "issued_at": a.issued_at,
+                "written": (a.written == "true"),
+                "contract_conflict": bool(a.contract_conflict),
+                "tender_conflict": bool(a.tender_conflict),
+            }
+            entry = mark_requirement(a.tenant_id, a.chunk, fields, unmark=a.unmark)
+            clear_cache()
+            print("marked:" if entry else "unmarked:", a.chunk if entry is None else entry)
             return 0
     except ValueError as e:
         print("ERROR:", e)

@@ -111,7 +111,7 @@
   - {"step": "resolve", "requirement_key": "pass_rate", "winner": "PLAT-GB50300#5.0.1", "client_requirement_applied": false}
   - {"step": "final", "gate_hint": "answer", "winners": 1}
   - reminders: SYNTH-C5T-07#企业标准(stricter)
-  - warnings: unmarked_upload_ask_adopt
+  - warnings: unmarked_upload_ask_adopt, recommended_standard_advisory
 
 ### C5T-08 同标准同版本副本 → 平台已核验文本优先，客户副本标 duplicate
 
@@ -122,6 +122,7 @@
   - {"step": "version", "version_conflict_docs": []}
   - {"step": "resolve", "requirement_key": "pass_rate", "winner": "PLAT-GB50300#5.0.1", "client_requirement_applied": false}
   - {"step": "final", "gate_hint": "answer", "winners": 1}
+  - warnings: recommended_standard_advisory
 
 ### C5T-09 不同版本 + 甲方指定旧版 → 采用甲方版本并提醒非现行
 
@@ -176,6 +177,7 @@
   - {"step": "resolve", "requirement_key": "pass_rate", "winner": "PLAT-GB50300#5.0.2", "client_requirement_applied": false}
   - {"step": "final", "gate_hint": "answer", "winners": 1}
   - reminders: PLAT-GB50300#5.0.1(looser)
+  - warnings: recommended_standard_advisory
 
 ### C5T-14 缺口互补：两库各覆盖不同条项 → 合并保留，不互相覆盖
 
@@ -188,4 +190,5 @@
   - {"step": "resolve", "requirement_key": "defect_liability", "winner": "SYNTH-C5T-14#甲方缺陷责任期", "client_requirement_applied": true}
   - {"step": "gap_complement", "keys": ["pass_rate", "defect_liability"]}
   - {"step": "final", "gate_hint": "answer", "winners": 2}
+  - warnings: recommended_standard_advisory
 

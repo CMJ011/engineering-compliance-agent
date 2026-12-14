@@ -76,6 +76,10 @@ class Pipeline:
         # 显式开关：入参 > 环境变量 USE_LLM；默认 False（模板基线）
         self.use_llm = use_llm_env() if use_llm is None else bool(use_llm)
         self.support = load_support_corpus(tenant_id)   # 含公告 front_matter（强制 tenant 过滤）
+        if tenant_id != PLATFORM:
+            _seen = {c["chunk_id"] for c in self.support}
+            self.support = self.support + [c for c in load_support_corpus(PLATFORM)
+                                           if c["chunk_id"] not in _seen]
         self.docs = load_corpus(tenant_id)              # 进 BM25 的正文（强制 tenant 过滤）
         self.by_cid = {c["chunk_id"]: c for c in self.support}
         self.idx = BM25Index(self.docs)
@@ -188,6 +192,9 @@ class Pipeline:
         intent = classify_intent(query)
         rt = route(query)
         dom = domain(query)
+        if self.tenant_id != PLATFORM and intent == "I1":
+            # V2 租户路径：search_libraries + merge_candidates（平台-only 路径保持不变）
+            return self._run_v2(query, intent)
         if dom == "contract":
             pred = lambda d: d.get("source_type") == "contract_template"
         else:
@@ -326,6 +333,98 @@ class Pipeline:
         out["llm_used"] = True
         out["llm_model"] = getattr(llm, "model", "")
         out["determinacy"] = "LLM语言层改写（引用/数值已校验）"
+
+    def _run_v2(self, query, intent):
+        """V2 租户路径（P2.5 接线）：两库同时检索 → merge_candidates → gate_hint。
+
+        - 保留标准/合同域路由（domain）
+        - merge 返回 conflict_required → 安全状态 gate=fallback（不强行输出单一答案；P3 完整 conflict）
+        - 不调用外部 LLM（租户私有内容默认不外发；P4 再做开关）
+        """
+        from src.v2.search import search_libraries
+        from src.v2.merge import merge_candidates
+
+        dom = domain(query)
+        lib = search_libraries(self.tenant_id, query, top_k=8)
+
+        def _keep(d):
+            st = str(d.get("source_type", ""))
+            is_contract = st in ("contract_template", "client_contract")
+            return is_contract if dom == "contract" else (not is_contract)
+
+        plat = [d for _, d in lib["platform_hits"] if _keep(d)]
+        ten = [d for _, d in lib["tenant_hits"] if _keep(d)]
+        juris = ["CN", "enterprise:%s" % self.tenant_id, "project:%s" % self.tenant_id]
+        for d in ten:
+            j = d.get("jurisdiction")
+            if j and j not in juris:
+                juris.append(j)
+        m = merge_candidates(plat, ten, self.tenant_id, query, {"jurisdictions": juris})
+        hint = m["gate_hint"]
+        gate = {"answer": "answer", "clarify": "clarify",
+                "conflict_required": "fallback", "fallback": "fallback"}[hint]
+
+        all_hits = lib["platform_hits"] + lib["tenant_hits"]
+        out = {
+            "trace_id": trace_id(query, gate),
+            "intent": intent,
+            "gate": gate,
+            "answer": "",
+            "clauses": [],
+            "citations": [],
+            "determinacy": "v2-merge规则裁决",
+            "confidence": "medium",
+            "retrieved_clauses": [d.get("clause_no") for _, d in all_hits],
+            "retrieved_cids": [d["chunk_id"] for _, d in all_hits],
+            "domain": dom,
+            "llm_used": False,
+            "llm_fallback": None,
+            "tenant_id": self.tenant_id,
+            "gate_hint": hint,
+            "conflict_required": m["conflict_required"],
+            "client_requirement_applied": m["client_requirement_applied"],
+            "standard_reminders": m["standard_reminders"],
+            "advisory": m["advisory"],
+            "ask_adopt": m["ask_adopt"],
+            "blocked": m["blocked"],
+            "duplicates": m["duplicates"],
+            "merge_warnings": m["warnings"],
+            "decision_trace": m["trace"],
+        }
+
+        if hint == "answer" and m["winners"]:
+            clauses = []
+            for w in m["winners"]:
+                d = self.by_cid.get(w["ref"])
+                if d is not None:
+                    clauses.append(self._clause(d))
+            out["clauses"] = clauses
+            out["citations"] = [c["chunk_id"] for c in clauses]
+            parts = ["《%s》第 %s 条：%s" % (c["doc_title"], c["clause_no"], c["text"])
+                     if not c["clause_no"].startswith("公告")
+                     else "《%s》%s：%s" % (c["doc_title"], c["clause_no"], c["text"])
+                     for c in clauses]
+            lead = "【按甲方明确要求执行】" if m["client_requirement_applied"] else ""
+            refs = ("依据：" + parts[0]) if len(parts) == 1 \
+                else ("依据以下条文：" + "；".join(parts))
+            notes = []
+            for r in m["standard_reminders"]:
+                if r["note"] not in notes:
+                    notes.append(r["note"])
+            tail = (" 提醒：" + "；".join(notes)) if notes else ""
+            out["answer"] = (lead + refs + tail).strip()
+            if any(w.get("binding_status") == "recommended"
+                   and not w.get("client_requirement_applied") for w in m["winners"]):
+                out["confidence"] = "medium"
+        elif hint == "conflict_required":
+            out["answer"] = ("检测到条款冲突，需人工确认（P3 将提供并列展示与客户选择），"
+                             "暂不输出单一结论。")
+        elif hint == "clarify":
+            out["answer"] = ("该上传规范尚未标记为甲方要求，仅作参考；是否采纳为甲方要求？"
+                             "请通过 tenant_admin mark 写入 client_requirements 清单。")
+        else:
+            out["answer"] = "未在知识库中检索到足够依据，无法给出结论。"
+        return out
 
     def check(self, query):
         """跑一次并做 schema + 引用三校验 + 数值一致校验。返回 (out, se, ce)。"""

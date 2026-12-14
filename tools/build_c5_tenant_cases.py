@@ -293,7 +293,9 @@ cases.append({
     "expected": {"gate_hint": "answer", "conflict_required": False,
                  "client_requirement_applied": False, "winner_refs": ["PLAT-GB50300#5.0.2"],
                  "blocked_refs": [], "duplicate_refs": [], "advisory_refs": [], "ask_adopt": False,
-                 "reminder_relations": ["looser"], "warnings_contains": []},
+                 "reminder_relations": ["looser"],
+         "warnings_contains": ["recommended_standard_advisory"],
+         "winner_binding_status": ["recommended"]},
 })
 
 # C5T-14 缺口互补：两库覆盖不同条项 → 合并保留

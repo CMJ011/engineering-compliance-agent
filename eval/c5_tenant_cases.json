@@ -1081,7 +1081,12 @@
         "reminder_relations": [
           "looser"
         ],
-        "warnings_contains": []
+        "warnings_contains": [
+          "recommended_standard_advisory"
+        ],
+        "winner_binding_status": [
+          "recommended"
+        ]
       }
     },
     {

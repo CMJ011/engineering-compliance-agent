@@ -8,7 +8,7 @@
 
 ## 当前状态
 
-**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`）；V2 Phase 0 设计定稿（含甲方明确要求优先级：强制底线 > 甲方明确要求 > 更严）+ **P1 租户骨架完成并修订**（tenant_id 强制过滤 / 租户管理 / 删除租户 / schema v2 回填 + source_type 持久化 / R0-4 核验语义修订（unverified 不排除、manual_review 阻断、official_verified/verification_scope）/ T 组 11 条 + 可采性 13 条，**133 tests**）；**P2 已完成**（C-34：`src/v2/search.py` `search_libraries` 两库同时检索 + `src/v2/merge.py` `merge_candidates`（R0-4/R0-8/R5/版本副本/互补/拒答）+ C5-tenant 14/14，**145 tests**）；**P3 待开始**（完整 gate=conflict / 客户选择 / 决策日志）；P4 隐私开关未开始**
+**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`）；V2 Phase 0 设计定稿（含甲方明确要求优先级：强制底线 > 甲方明确要求 > 更严）+ **P1 租户骨架完成并修订**（tenant_id 强制过滤 / 租户管理 / 删除租户 / schema v2 回填 + source_type 持久化 / R0-4 核验语义修订（unverified 不排除、manual_review 阻断、official_verified/verification_scope）/ T 组 11 条 + 可采性 13 条，**133 tests**）；**P2 已完成**（C-34：`src/v2/search.py` `search_libraries` 两库同时检索 + `src/v2/merge.py` `merge_candidates`（R0-4/R0-8/R5/版本副本/互补/拒答）+ C5-tenant 14/14，**145 tests**）；**P2.5 已完成**（C-35：Pipeline 租户路径 `_run_v2` 接线 `search_libraries` + `merge_candidates`，平台-only 路径不变，`conflict_required` → 安全状态 fallback 不强行单答；甲方要求 manifest `tenants/<id>/client_requirements.json` + `tenant_admin.py mark`（未标记仍 advisory）；平台人工标注 `data/annotations/requirements_v0.json` 5 条（GB50300 3.0.9/3.0.10、GF2017 通用 15.2.1/7.3.2、GB55032 4.2.2）；R0-2 统一（推荐性国标参考并标「推荐性」）；`tests/test_v2_p25.py` 10 条，**155 tests**）；**P3 待开始**（完整 gate=conflict / 客户选择 / 决策日志）；P4 隐私开关未开始**
 
 | 产物 | 位置 | 说明 |
 |---|---|---|
@@ -105,7 +105,7 @@
 | 范围锁定 | C5 规则层只出独立裁决报告，**不接入 pipeline**；完整冲突门控 / 并列客户选择 = V2（B-26 明确为 V2） |
 | B-24 扩展 | SAMR 官方 DOCX 核对扩到 **13 条**（C5 + B-25 用到的全部条款），其余 402 条仍标未核验 → `docs/corpus_verification.md` |
 
-**下一步**：**V2 P2 已完成**（C-34：两库同时检索 `search_libraries` + 规则合并 `merge_candidates`（适用性→R0-4→去重/版本→R0-8 甲方要求→R5 更严→互补/拒答）+ C5-tenant 14/14，**145 tests**）；**P3 待指令**（完整 `gate=conflict` 输出 / 客户选择 / 决策日志）；P3/P4 未开始
+**下一步**：**V2 P2.5 已完成**（C-35：租户路径端到端接线 + 甲方要求 manifest/CLI + 平台 5 条人工标注 + R0-2 统一，**155 tests**；C5-tenant 14/14；42 条既有基线无退化）；**P3 待指令**（完整 `gate=conflict` 输出 / 客户选择 / 决策日志）；P3/P4 未开始
 
 ---
 
@@ -151,6 +151,9 @@ engineering-compliance-agent/
 │  ├─ adjudicate/rules.py       # C5 条款冲突裁决（1.5 优先顺序/底线/专用优先，纯规则）
 │  ├─ generate/llm_client.py    # LLMClient（OpenAI-compatible）+ Mock，语言层改写
 │  ├─ tenancy/registry.py       # V2 P1：tenant_id 校验/白名单、本地租户目录、创建/删除
+│  ├─ tenancy/requirements.py   # V2 P2.5：甲方要求 manifest（client_requirements.json）读写
+│  ├─ v2/search.py              # V2 P2：两库同时检索 search_libraries
+│  ├─ v2/merge.py               # V2 P2：merge_candidates（R0-4/R0-8/R5）
 │  ├─ retrieval/bm25.py         # BM25 + 元数据双路
 │  └─ generate/                 # schema.py（引用三校验）/ pipeline.py
 ├─ tenants/                    # V2 私有租户目录（本地模拟，.gitignore 不入 Git）
@@ -189,6 +192,12 @@ python tools/run_llm_smoke.py --use-llm
 python tools/tenant_admin.py list
 python tools/tenant_admin.py create acme
 python tools/tenant_admin.py delete acme
+
+# V2 P2.5 标记甲方明确要求（不标记的上传规范仅 advisory）
+python tools/tenant_admin.py mark acme --chunk <cid> --source client_instruction --id CR-01 --by 甲方代表 --at 2026-12-01 --written true
+python tools/tenant_admin.py mark acme --chunk <cid> --unmark
+# V2 P2.5 租户问答端到端（search_libraries + merge_candidates）
+python tools/run_v2_query.py --tenant acme --query "检验批容量 91~150 的最小抽样数量是多少"
 
 # GF-2017-0201 官方发布版抽样核对（B-24）
 python tools/verify_gf2017_samr.py

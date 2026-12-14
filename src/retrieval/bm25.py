@@ -13,6 +13,7 @@ import pathlib
 import re
 
 from src.tenancy.registry import PLATFORM, tenant_dir, validate_tenant_id
+from src.tenancy.requirements import apply_manifest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLAUSE_FILES = [
@@ -84,6 +85,8 @@ def load_support_corpus(tenant_id):
     validate_tenant_id(tenant_id, allow_platform=True)
     files = list(CLAUSE_FILES) if tenant_id == PLATFORM else _tenant_files(tenant_id)
     docs = _read_jsonl(files, tenant_id)
+    if tenant_id != PLATFORM:
+        apply_manifest(docs, tenant_id)
     return [c for c in docs if not c.get("is_explanation")]
 
 
@@ -92,6 +95,8 @@ def load_corpus(tenant_id):
     validate_tenant_id(tenant_id, allow_platform=True)
     files = list(CLAUSE_FILES) if tenant_id == PLATFORM else _tenant_files(tenant_id)
     docs = _read_jsonl(files, tenant_id)
+    if tenant_id != PLATFORM:
+        apply_manifest(docs, tenant_id)
     return [c for c in docs if not (c.get("is_explanation") or c.get("is_front_matter"))]
 
 

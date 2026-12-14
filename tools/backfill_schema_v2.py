@@ -31,6 +31,13 @@ DOC_DEFAULTS = {
                "binding_status": "template", "verification_status": "unverified"},
 }
 
+# 人工标注（P2.5）：requirement_key + 结构化 strictness；未标注保持 null（→ conflict）
+ANN_FILE = ROOT / "data" / "annotations" / "requirements_v0.json"
+ANNOTATIONS = {}
+if ANN_FILE.exists():
+    for _item in json.loads(ANN_FILE.read_text(encoding="utf-8")).get("annotations", []):
+        ANNOTATIONS[_item["chunk_id"]] = _item
+
 
 def backfill(c):
     cid = c["chunk_id"]
@@ -70,8 +77,13 @@ def backfill(c):
         c.setdefault("official_verified", False)
         c.setdefault("verification_scope", "none")
     # V2 Phase 1 新增字段（回填默认值；未标注 → None，不做更严比较）
-    c.setdefault("requirement_key", None)
-    c.setdefault("strictness", None)
+    ann = ANNOTATIONS.get(cid)
+    if ann:
+        c["requirement_key"] = ann["requirement_key"]
+        c["strictness"] = ann["strictness"]
+    else:
+        c.setdefault("requirement_key", None)
+        c.setdefault("strictness", None)
     c.setdefault("duplicate_of", None)
     c.setdefault("duplicate_status", "original")
     # 甲方明确要求字段（V2 Phase 0 补充；平台基准库无甲方要求 → 默认 False/None）
