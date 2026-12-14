@@ -303,9 +303,17 @@ class Pipeline:
         """LLM 只做语言层改写；生成后仍过数值一致 + 条文号校验，失败回退模板。"""
         if not self.use_llm:
             return
+        from src.generate.privacy import llm_privacy_decision
         llm = self.llm if self.llm is not None else LLMClient()
         if not llm.configured:
             out["llm_fallback"] = "not_configured"
+            return
+        # P4：隐私判定（租户私有内容 + 外部 LLM 且未显式授权 → 不调用）
+        allowed, preason = llm_privacy_decision(self.tenant_id, self.use_llm,
+                                                getattr(llm, "base_url", ""))
+        out["llm_privacy"] = preason
+        if not allowed:
+            out["llm_fallback"] = preason
             return
         sys_prompt = ("你是工程规范/合同合规问答的『语言层改写器』。只把给定答案改写得更简洁通顺；"
                       "不得新增或修改任何数字、条文号、结论；不得判断条款优先级；"
@@ -357,11 +365,18 @@ class Pipeline:
         extractor = None
         extraction = {"llm_used": False, "source": "rule", "fallback": None}
         if self.use_llm:
+            from src.generate.privacy import llm_privacy_decision
             llm = self.llm if self.llm is not None else LLMClient()
-            if llm.configured:
-                extractor = make_llm_extractor(llm)
-            else:
+            # P4：统一隐私判定（租户私有 + 外部 LLM + 开关 false → 不调用、不外发）
+            allowed, preason = llm_privacy_decision(self.tenant_id, self.use_llm,
+                                                    getattr(llm, "base_url", ""))
+            extraction["privacy"] = preason
+            if not llm.configured:
                 extraction["fallback"] = "not_configured"
+            elif not allowed:
+                extraction["fallback"] = preason
+            else:
+                extractor = make_llm_extractor(llm)
         r = check_requirement(query, corpus=load_support_corpus(PLATFORM),
                               tenant_corpus=tenant_corpus, tenant_id=self.tenant_id,
                               extractor=extractor)

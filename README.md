@@ -8,7 +8,7 @@
 
 ## 当前状态
 
-**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`）；V2 Phase 0 设计定稿（含甲方明确要求优先级：强制底线 > 甲方明确要求 > 更严）+ **P1 租户骨架完成并修订**（tenant_id 强制过滤 / 租户管理 / 删除租户 / schema v2 回填 + source_type 持久化 / R0-4 核验语义修订（unverified 不排除、manual_review 阻断、official_verified/verification_scope）/ T 组 11 条 + 可采性 13 条，**133 tests**）；**P2 已完成**（C-34：`src/v2/search.py` `search_libraries` 两库同时检索 + `src/v2/merge.py` `merge_candidates`（R0-4/R0-8/R5/版本副本/互补/拒答）+ C5-tenant 14/14，**145 tests**）；**P2.5 已完成**（C-35：Pipeline 租户路径 `_run_v2` 接线 `search_libraries` + `merge_candidates`，平台-only 路径不变，`conflict_required` → 安全状态 fallback 不强行单答；甲方要求 manifest `tenants/<id>/client_requirements.json` + `tenant_admin.py mark`（未标记仍 advisory）；平台人工标注 `data/annotations/requirements_v0.json` 5 条（GB50300 3.0.9/3.0.10、GF2017 通用 15.2.1/7.3.2、GB55032 4.2.2）；R0-2 统一（推荐性国标参考并标「推荐性」）；`tests/test_v2_p25.py` 10 条，**155 tests**）；**P2.6 已完成**（C-36：A 规则 `src/v2/requirement_check.py::check_requirement()` 用户要求可执行性判定 executable(true/false/null) + minimum_standards/related_standards/differences/contract_note/reminders/citations（LLM 仅可选抽取、规则比较；unverified 强制底线仅警告；多个强制全部满足；引用过 verify_citations/check_value_fabricated）；`search_libraries(..., domain=standard|contract)` 域过滤下推到 BM25 predicate 修漏召回；`tools/run_requirement_check.py`；`tests/test_v2_p26.py` 18 条，**173 tests**）；**P2.7 已完成**（C-37：requirement_check 接入主 Pipeline 统一入口（『能否执行/可以吗』路由、平台-only 普通路径不变）；租户语料（最低标准仍只看平台强制规范；相关/合同提醒可看租户私有库，严格 tenant_id 隔离）；合同口径（GF 示范文本 `contract_template` 仅参考，不算用户合同；仅租户 `client_contract`/`contract_included=true` 算合同；无合同输出『未提供合同：无法确认合同约定』）；LLM 可选抽取（默认规则、失败回退规则、不采信 LLM 结论，CLI `--use-llm`）；`tests/test_v2_p27.py` 18 条，**191 tests**）；**P2.8 已完成**（C-38：合同状态补全 `has_contract`/`contract_status`（not_provided / provided_no_match / provided_match / provided_incomplete，完整性由 manifest `contract.complete` 或 chunk `contract_complete=true` 声明；未声明只能说『以已提供文件为限』）+ 按状态输出 `contract_note`；定性强制要求路由/判定（`is_requirement_check_query` 支持『甲方要求/取消/不验收/只验收/不得验收/可以吗』等要求结构；`data/annotations/obligations_v0.json` 为 `GB55032-2022#4.2.2` 标注 `required_components=[主控项目,一般项目]`；只验收一般项目/取消主控项目 → `executable=false` 引 `GB55032-2022#4.2.2`；无法识别 → unknown/需人工且不退回普通问答；LLM 仅映射目录）；`tests/test_v2_p28.py` 18 条，**209 tests**）；**P3 已完成**（C-39：完整 `gate=conflict`（`schema.GATES` 增 conflict；必须列 `options[]`，`clauses/citations` 为空，不输出单一结论红线）+ `src/v2/decisions.py` `build_options`（标准号/版本/条款/发布机关/生效日期、失效日/适用范围/效力层级/来源/原文/admissible+reason，低于强制底线选项 `admissible=false` 不可选）+ JSONL 决策日志 `data/runtime/decisions/<tenant>/<date>.jsonl`（`log_conflict`/`record_choice`/`load_decision`/`find_previous_choice`，同 query 带上次选择可改选）+ `tools/run_v2_choose.py`；`tests/test_v2_p3.py` 8 条，**217 tests**）；**P3.1 已完成**（C-40：选项可采性收紧——非 floor 选项**只有能证明等于/高于 floor 才 admissible=true**，无法比较（strictness 缺失/方向单位条件不同/定性 `required_components` 不可比）→ `admissible=false` + `unverifiable_against_mandatory_floor`，floor 本身可采；`record_choice` 继续拒绝不可选；新增 `resolve_decision()` + `Pipeline.apply_choice()` 生成最终结论（answer + clauses + citations + chosen_option + decision_id + reminders，确定性模板不调用外部 LLM，追加 resolved 记录可回放）；`find_previous_choice()` 带出已选结论/引用；CLI `run_v2_choose.py --resolve/--answer`；`tests/test_v2_p31.py` 8 条，**225 tests**）；**P4 待开始**（隐私开关 + P 组测试）**
+**当前进度（2026-12-14）**：S-2 已关闭；S-3.1 完成 —— 合同语料进检索（索引 538）+ C5 规则裁决 10/10 + LLMClient/Mock + SAMR 抽样核对；**S-3.2 完成** —— LLM live 入口（`.env` + `USE_LLM` 开关 + 冒烟工具）+ B-25 合同问答评估集 10 条（gate 10/10 · hit@8 10/10 · 首条 9/10 · L1 形式 10/10 · required_facts 10/10）+ SAMR 核对扩至 13 条。标准 22 条基线无退化（hit@8 14/14、gate 22/22、L1 形式 22/22、required_facts 14/14）。**B-17 LLM live 通过（2026-12-14，model=`deepseek-flash`）；V2 Phase 0 设计定稿（含甲方明确要求优先级：强制底线 > 甲方明确要求 > 更严）+ **P1 租户骨架完成并修订**（tenant_id 强制过滤 / 租户管理 / 删除租户 / schema v2 回填 + source_type 持久化 / R0-4 核验语义修订（unverified 不排除、manual_review 阻断、official_verified/verification_scope）/ T 组 11 条 + 可采性 13 条，**133 tests**）；**P2 已完成**（C-34：`src/v2/search.py` `search_libraries` 两库同时检索 + `src/v2/merge.py` `merge_candidates`（R0-4/R0-8/R5/版本副本/互补/拒答）+ C5-tenant 14/14，**145 tests**）；**P2.5 已完成**（C-35：Pipeline 租户路径 `_run_v2` 接线 `search_libraries` + `merge_candidates`，平台-only 路径不变，`conflict_required` → 安全状态 fallback 不强行单答；甲方要求 manifest `tenants/<id>/client_requirements.json` + `tenant_admin.py mark`（未标记仍 advisory）；平台人工标注 `data/annotations/requirements_v0.json` 5 条（GB50300 3.0.9/3.0.10、GF2017 通用 15.2.1/7.3.2、GB55032 4.2.2）；R0-2 统一（推荐性国标参考并标「推荐性」）；`tests/test_v2_p25.py` 10 条，**155 tests**）；**P2.6 已完成**（C-36：A 规则 `src/v2/requirement_check.py::check_requirement()` 用户要求可执行性判定 executable(true/false/null) + minimum_standards/related_standards/differences/contract_note/reminders/citations（LLM 仅可选抽取、规则比较；unverified 强制底线仅警告；多个强制全部满足；引用过 verify_citations/check_value_fabricated）；`search_libraries(..., domain=standard|contract)` 域过滤下推到 BM25 predicate 修漏召回；`tools/run_requirement_check.py`；`tests/test_v2_p26.py` 18 条，**173 tests**）；**P2.7 已完成**（C-37：requirement_check 接入主 Pipeline 统一入口（『能否执行/可以吗』路由、平台-only 普通路径不变）；租户语料（最低标准仍只看平台强制规范；相关/合同提醒可看租户私有库，严格 tenant_id 隔离）；合同口径（GF 示范文本 `contract_template` 仅参考，不算用户合同；仅租户 `client_contract`/`contract_included=true` 算合同；无合同输出『未提供合同：无法确认合同约定』）；LLM 可选抽取（默认规则、失败回退规则、不采信 LLM 结论，CLI `--use-llm`）；`tests/test_v2_p27.py` 18 条，**191 tests**）；**P2.8 已完成**（C-38：合同状态补全 `has_contract`/`contract_status`（not_provided / provided_no_match / provided_match / provided_incomplete，完整性由 manifest `contract.complete` 或 chunk `contract_complete=true` 声明；未声明只能说『以已提供文件为限』）+ 按状态输出 `contract_note`；定性强制要求路由/判定（`is_requirement_check_query` 支持『甲方要求/取消/不验收/只验收/不得验收/可以吗』等要求结构；`data/annotations/obligations_v0.json` 为 `GB55032-2022#4.2.2` 标注 `required_components=[主控项目,一般项目]`；只验收一般项目/取消主控项目 → `executable=false` 引 `GB55032-2022#4.2.2`；无法识别 → unknown/需人工且不退回普通问答；LLM 仅映射目录）；`tests/test_v2_p28.py` 18 条，**209 tests**）；**P3 已完成**（C-39：完整 `gate=conflict`（`schema.GATES` 增 conflict；必须列 `options[]`，`clauses/citations` 为空，不输出单一结论红线）+ `src/v2/decisions.py` `build_options`（标准号/版本/条款/发布机关/生效日期、失效日/适用范围/效力层级/来源/原文/admissible+reason，低于强制底线选项 `admissible=false` 不可选）+ JSONL 决策日志 `data/runtime/decisions/<tenant>/<date>.jsonl`（`log_conflict`/`record_choice`/`load_decision`/`find_previous_choice`，同 query 带上次选择可改选）+ `tools/run_v2_choose.py`；`tests/test_v2_p3.py` 8 条，**217 tests**）；**P3.1 已完成**（C-40：选项可采性收紧——非 floor 选项**只有能证明等于/高于 floor 才 admissible=true**，无法比较（strictness 缺失/方向单位条件不同/定性 `required_components` 不可比）→ `admissible=false` + `unverifiable_against_mandatory_floor`，floor 本身可采；`record_choice` 继续拒绝不可选；新增 `resolve_decision()` + `Pipeline.apply_choice()` 生成最终结论（answer + clauses + citations + chosen_option + decision_id + reminders，确定性模板不调用外部 LLM，追加 resolved 记录可回放）；`find_previous_choice()` 带出已选结论/引用；CLI `run_v2_choose.py --resolve/--answer`；`tests/test_v2_p31.py` 8 条，**225 tests**）；**P4 已完成**（C-41：隐私开关 `ALLOW_EXTERNAL_LLM_FOR_PRIVATE` 默认 false，统一判定 `src/generate/privacy.py::llm_privacy_decision` 接入 Pipeline `_try_llm`/`_run_requirement_check` 与 CLI `--tenant + --use-llm`（不得绕过）；租户+外部+开关 false → 不调用/私有内容不进请求体/规则回退 `privacy_blocked_external_llm`；本地 localhost/127.0.0.1 无需开关；平台-only 不受影响；`src/generate/redact.py` 日志/输出/异常脱敏（API key/Authorization/手机号/身份证号/邮箱，决策日志写入前脱敏）；`tests/test_v2_p4.py` 11 条，**236 tests**）；**V2 P1~P4 全部完成**（最终验收报告 `docs/final_acceptance_report.md`）**
 
 | 产物 | 位置 | 说明 |
 |---|---|---|
@@ -105,7 +105,7 @@
 | 范围锁定 | C5 规则层只出独立裁决报告，**不接入 pipeline**；完整冲突门控 / 并列客户选择 = V2（B-26 明确为 V2） |
 | B-24 扩展 | SAMR 官方 DOCX 核对扩到 **13 条**（C5 + B-25 用到的全部条款），其余 402 条仍标未核验 → `docs/corpus_verification.md` |
 
-**下一步**：**V2 P3.1 已完成**（C-40：选项可采性收紧 + 选择后最终结论，**225 tests**；C5 10/10；C5-tenant 14/14；42 条既有基线无退化）；**P4 待指令**（隐私开关 + P 组测试）
+**下一步**：**V2 P1~P4 全部完成**（P4/C-41：隐私开关 + 脱敏 + P 组 11 条，**236 tests**；C5 10/10；C5-tenant 14/14；既有 42 条基线无退化）。最终验收报告见 `docs/final_acceptance_report.md`；已知缺口与未做项见 `docs/backlog.md`（如 V2-22 平台数值型强制基线标注、B-1/B-24 文本核验范围）
 
 ---
 
@@ -156,6 +156,8 @@ engineering-compliance-agent/
 │  ├─ v2/merge.py               # V2 P2：merge_candidates（R0-4/R0-8/R5）
 │  ├─ v2/requirement_check.py   # V2 P2.6：A 规则 requirement_check（用户要求可执行性）
 │  ├─ v2/decisions.py           # V2 P3：冲突 options + 客户选择 + JSONL 决策日志
+│  ├─ generate/privacy.py       # V2 P4：隐私开关唯一判定（私有内容默认不外发）
+│  ├─ generate/redact.py        # V2 P4：日志/输出/异常脱敏（key/PII）
 │  ├─ retrieval/bm25.py         # BM25 + 元数据双路
 │  └─ generate/                 # schema.py（引用三校验）/ pipeline.py
 ├─ tenants/                    # V2 私有租户目录（本地模拟，.gitignore 不入 Git）
@@ -223,6 +225,25 @@ python tools/verify_gf2017_samr.py
 
 # 测试（默认 mock LLM，不联网）
 python -m unittest discover -s tests -v
+```
+
+## 隐私与脱敏（V2 P4）
+
+| 规则 | 说明 |
+|---|---|
+| 默认禁止 | `tenant != platform` 且 LLM 非本地 URL 且 `ALLOW_EXTERNAL_LLM_FOR_PRIVATE` 未显式开启 → **不调用外部 LLM**（即使 `USE_LLM=true`）；回退规则，`extraction.fallback = "privacy_blocked_external_llm"`，私有库内容不进入请求体 |
+| 显式授权 | `ALLOW_EXTERNAL_LLM_FOR_PRIVATE=true`（true/1/yes/on）+ `USE_LLM` 开启 → 允许发送**最小必要**内容（如 requirement_check 只发用户要求原文，不发私有库条文） |
+| 本地模型 | `localhost / 127.0.0.1 / ::1 / 0.0.0.0` 无需开关，始终视为本地（无 key 也可） |
+| 平台-only | 不受影响，仍按 `USE_LLM` / `--use-llm` 控制 |
+| 唯一入口 | `src/generate/privacy.py::llm_privacy_decision()`；Pipeline `_try_llm` / `_run_requirement_check` 与 `tools/run_requirement_check.py --tenant --use-llm` 均调用，不得绕过 |
+| 脱敏 | `src/generate/redact.py`：输出/错误/决策日志不出现 API key/Bearer/Authorization（保留 `mask_key`）；决策日志 query/内容写入前对手机号、身份证号、邮箱、`sk-...`、`api_key=...` 脱敏 |
+
+```bash
+# 租户默认：外部 LLM 被阻止（fallback=privacy_blocked_external_llm）
+python tools/run_requirement_check.py --tenant acme --use-llm --text "检验批容量 91~150 的最小抽样数量按 10 件控制，能否执行？"
+# 本地 Ollama：无需开关
+# LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen2.5:7b
+# 显式授权外发最小必要内容：.env 设 ALLOW_EXTERNAL_LLM_FOR_PRIVATE=true
 ```
 
 ## 边界（平台不收录；客户可私有上传）

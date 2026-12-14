@@ -24,6 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from src.generate.redact import redact_obj, redact_text  # noqa: E402
 from src.tenancy.registry import PLATFORM, decisions_dir, validate_tenant_id  # noqa: E402
 from src.v2.merge import MANDATORY, cmp_strictness, strictness_of  # noqa: E402
 
@@ -139,9 +140,11 @@ def _iter_records(tenant_id):
 
 
 def append_decision(tenant_id, record, date=None):
+    """写入 JSONL 决策日志（P4：写入前对明显密钥/手机号/身份证号/邮箱脱敏，不记原始 key）。"""
     p = _log_file(tenant_id, date=date)
+    safe = redact_obj(record)
     with p.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        f.write(json.dumps(safe, ensure_ascii=False) + "\n")
     return p
 
 
@@ -177,8 +180,9 @@ def _clause_from_option(opt):
 def find_previous_choice(tenant_id, query):
     """同一租户同一 query 的最近一次已选择记录（含已选结论/引用）。"""
     prev = None
+    rq = redact_text(query) if isinstance(query, str) else query
     for rec in _iter_records(tenant_id):
-        if rec.get("query") == query and rec.get("chosen_option_id"):
+        if rec.get("query") in (query, rq) and rec.get("chosen_option_id"):
             prev = rec
     if not prev:
         return None

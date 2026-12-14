@@ -6,6 +6,8 @@
     LLM_API_KEY    本地 Ollama 可留空
     LLM_MODEL      例如 deepseek-flash（备选 deepseek-v4-pro）/ qwen2.5:7b
     USE_LLM        true/1 开启语言层改写（默认 False：模板基线）
+    ALLOW_EXTERNAL_LLM_FOR_PRIVATE  true/1 显式授权租户私有内容发外部 LLM（默认 False；
+                   私有内容默认不外发；本地 URL 无需开关；见 src/generate/privacy.py）
 
 安全：不打印、不记录密钥；不得复用 Hermes 自身凭证；.env 不入 Git。
 """
@@ -15,6 +17,8 @@ import pathlib
 import re
 import urllib.parse
 import urllib.request
+
+from src.generate.redact import redact_text
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ENV_FILE = ROOT / ".env"
@@ -115,7 +119,7 @@ class LLMClient:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except Exception as e:  # noqa: BLE001
-            raise LLMError("request failed: %s" % e)
+            raise LLMError("request failed: %s" % redact_text(str(e)))
         try:
             return data["choices"][0]["message"]["content"]
         except Exception:  # noqa: BLE001

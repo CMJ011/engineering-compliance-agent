@@ -53,11 +53,17 @@ def main():
         tenant_corpus = [] if a.tenant == PLATFORM else load_support_corpus(a.tenant)
         extractor, extraction = None, {"llm_used": False, "source": "rule", "fallback": None}
         if a.use_llm:
+            from src.generate.privacy import llm_privacy_decision
             llm = LLMClient()
-            if llm.configured:
-                extractor = make_llm_extractor(llm)
-            else:
+            allowed, preason = llm_privacy_decision(a.tenant, True, llm.base_url)
+            extraction["privacy"] = preason
+            if not llm.configured:
                 extraction["fallback"] = "not_configured"
+            elif not allowed:
+                # P4：--tenant + --use-llm 也不得绕过隐私开关
+                extraction["fallback"] = preason
+            else:
+                extractor = make_llm_extractor(llm)
         r = check_requirement(req, corpus=platform, tenant_corpus=tenant_corpus,
                               tenant_id=a.tenant, extractor=extractor)
         if r.get("parsed", {}).get("extract_source") == "llm":
