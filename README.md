@@ -8,19 +8,20 @@
 
 ## 当前状态
 
-**Day 0 已完成**（2026-12-14）：语料落地 + 解析可行性验证 + 20 条评估集 + 判定标准
+**Day 0 已完成**（2026-12-14）：语料落地 + 解析可行性验证 + 21 条评估集 + 判定标准
 
 | 产物 | 位置 | 说明 |
 |---|---|---|
-| 解析器 v0 | `src/ingest/parse_gb50300.py` | 条文级切块，52/52 条无缺号 |
-| 条文块 | `data/parsed/GB50300-2013.clauses.jsonl` | 91 条（正文 52 / 说明 35 / 附录 4） |
-| 解析报告 | `data/parsed/GB50300-2013.parse_report.json` | 命中率、OCR 修复、待人工项 |
+| 解析器 v0 | `src/ingest/parse_gb50300.py` | 条文级切块，52/52 条无缺号；含 OCR 文本修正、表格剥离、公告抽取 |
+| 条文块 | `data/parsed/GB50300-2013.clauses.jsonl` | 92 条（正文 52 / 说明 35 / 附录 4 / 公告 1） |
+| 剥离的表格 | `data/parsed/tables/3.0.9.table.raw.txt` | 表 3.0.9 已从 3.0.9 条文正文剥离，`table_status=raw_needs_rebuild`（**未重建前不得引用数值**） |
+| 解析报告 | `data/parsed/GB50300-2013.parse_report.json` | 命中率、OCR 修复、表格剥离、待人工项 |
 | 语料登记 | `data/raw/SOURCE.md` | 来源 / URL / SHA-256 / 已知质量问题 / 合规声明 |
-| 评估集 v0 | `eval/cases_v0.json` | 20 条，4 类，含 6 条"应拒答"题 |
+| 评估集 v0 | `eval/cases_v0.json` | 21 条，4 类，含 9 条"应拒答"题 |
 | 判定标准 | `docs/what_is_correct.md` | 6 项检查 + 3 条红线 |
 | Day 0 报告 | `docs/day0_report.md` | 数字、清洗规则、待办 |
 
-**下一步**：S-1 —— 建 BM25 索引 + 跑 20 条基线（见 `docs/day0_report.md` §六）
+**下一步**：S-1 —— 建 BM25 索引 + 跑 21 条基线（见 `docs/day0_report.md` §六）
 
 ---
 
@@ -38,10 +39,12 @@ engineering-compliance-agent/
 │  │  └─ GB50300-2013-shanghai.pdf
 │  └─ parsed/
 │     ├─ GB50300-2013.raw.txt
-│     ├─ GB50300-2013.clauses.jsonl
-│     └─ GB50300-2013.parse_report.json
+│     ├─ GB50300-2013.clauses.jsonl       # 92 条：正文 52 / 说明 35 / 附录 4 / 公告 1
+│     ├─ GB50300-2013.parse_report.json
+│     └─ tables/
+│        └─ 3.0.9.table.raw.txt           # 从 3.0.9 正文剥离的表格原文（待重建）
 ├─ eval/
-│  └─ cases_v0.json             # 20 条评估集
+│  └─ cases_v0.json             # 21 条评估集
 ├─ src/ingest/
 │  └─ parse_gb50300.py          # 条文级解析器
 ├─ tests/

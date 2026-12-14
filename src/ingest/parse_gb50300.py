@@ -23,6 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "parsed" / "GB50300-2013.raw.txt"
 OUT = ROOT / "data" / "parsed" / "GB50300-2013.clauses.jsonl"
 REPORT = ROOT / "data" / "parsed" / "GB50300-2013.parse_report.json"
+TABLES_DIR = ROOT / "data" / "parsed" / "tables"
 
 DOC_ID = "GB50300"
 DOC_VERSION = "2013"
@@ -60,6 +61,29 @@ MANUAL_FIXES = {
     "2. o. l() 抽样方案 sampling scheme": "2.0.10",
 }
 APPENDIX_RE = re.compile(r"^\s*附\s*录\s*([A-H])\s*(.*)$")
+# 表格标题行（行首「表 X.Y.Z」才算，正文里「应符合表 3.0.9 的要求」不算）
+TABLE_TITLE = re.compile(r"^\s*表\s*\d{1,2}\.\d{1,2}\.\d{1,2}\s+\S")
+
+# OCR 文本修正表：只修确定无疑的字符级错误；修完会在 report 里报数
+TEXT_FIXES = [
+    ("建筑丁-程", "建筑工程"),
+    ("进人施工", "进入施工"),
+    ("项日", "项目"),
+    ("用卢", "用β"),
+    ("规定 z", "规定："),
+    ("采取 z", "采取："),
+    ("工程师 z", "工程师："),
+    ("负责人 z", "负责人："),
+    ("地址 z", "地址："),
+    ("检验→次", "检验一次"),
+    ("漏判概率卢", "漏判概率β"),
+    ("α 和卢", "α 和β"),
+    ("ß 不宜", "β 不宜"),
+    ("repaJ r", "repair"),
+    ("bui1ding", "building"),
+    ("evidentia1", "evidential"),
+    ("inspection 10t", "inspection lot"),
+]
 # 编号列表项（条文内的 1/2/3… 款）
 LIST_ITEM = re.compile(r"^\s{2,}(\d{1,2})\s+\S")
 # 明显不可能的条号（OCR 后成形的垃圾号）
@@ -108,8 +132,40 @@ def join_text(prev, nxt):
 def norm(text):
     text = text.replace(">>", "》").replace("<<", "《")
     text = text.replace(";", "；").replace(":", "：")
+    for a, b in TEXT_FIXES:
+        text = text.replace(a, b)
     text = re.sub(r"\s+", " ", text).strip()
     return text
+
+
+def extract_announcement(raw):
+    """住建部第 193 号公告（强制性条文的唯一来源，不在条文正文里）。"""
+    m = re.search(r"现批准(.{0,400}?)同时废止。", raw, re.S)
+    if not m:
+        return None
+    txt = "现批准" + m.group(1) + "同时废止。"
+    txt = re.sub(r"\s+", " ", txt)
+    txt = txt.replace(">>", "》")
+    txt = re.sub(r"\s*-\s*", "-", txt)
+    txt = re.sub(r"\s*、\s*", "、", txt)
+    txt = re.sub(r"\s*，\s*", "，", txt)
+    txt = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", txt)
+    txt = re.sub(r"》\s+", "》", txt)
+    txt = re.sub(r"\s+《", "《", txt)
+    return {
+        "chunk_id": f"{DOC_ID}-{DOC_VERSION}#公告193号",
+        "doc_id": DOC_ID,
+        "doc_version": DOC_VERSION,
+        "doc_title": DOC_TITLE,
+        "hierarchy": ["住建部公告第 193 号"],
+        "clause_no": "公告193号",
+        "clause_type": "announcement",
+        "is_appendix": False,
+        "is_explanation": False,
+        "is_front_matter": True,
+        "source": SOURCE,
+        "text": "住房城乡建设部公告第 193 号：" + txt,
+    }
 
 
 def parse():
@@ -134,6 +190,15 @@ def parse():
         txt = norm(cur["lines"])
         if txt:
             cur["text"] = txt
+            if cur.get("table_lines"):
+                cur["has_table"] = True
+                cur["table_ref"] = cur["table_lines"][0].strip()[:24]
+                cur["table_status"] = "raw_needs_rebuild"
+                TABLES_DIR.mkdir(parents=True, exist_ok=True)
+                (TABLES_DIR / f"{cur['clause_no']}.table.raw.txt").write_text(
+                    "\n".join(cur["table_lines"]), encoding="utf-8")
+            cur.pop("_in_table", None)
+            cur.pop("table_lines", None)
             clauses.append(cur)
         cur = None
 
@@ -158,6 +223,8 @@ def parse():
             "is_explanation": in_explanation,
             "source": SOURCE,
             "lines": body,
+            "table_lines": [],
+            "_in_table": False,
         }
 
     for page in pages:
@@ -235,9 +302,13 @@ def parse():
                 review.append({"reason": "broken_clause_no", "line": ln[:80]})
                 continue
 
-            # --- 正文续行 ---
+            # --- 正文续行 / 表格收集 ---
             if cur is not None:
-                cur["lines"] = join_text(cur["lines"], ln)
+                if cur.get("_in_table") or TABLE_TITLE.match(ln):
+                    cur["_in_table"] = True
+                    cur["table_lines"].append(ln)
+                else:
+                    cur["lines"] = join_text(cur["lines"], ln)
             # 落在条文外的孤立行（章前引语 / 表格片段）直接忽略
 
     flush()
@@ -250,7 +321,7 @@ def gaps(clauses):
     out = {}
     by = {}
     for c in clauses:
-        if c["is_appendix"] or c.get("is_explanation"):
+        if c["is_appendix"] or c.get("is_explanation") or c.get("is_front_matter"):
             continue
         ch, _, tail = c["clause_no"].partition(".")
         by.setdefault(ch, []).append(int(tail.split(".")[1]))
@@ -266,6 +337,10 @@ def gaps(clauses):
 
 def main():
     clauses, review, skipped_toc = parse()
+    raw_text = RAW.read_text(encoding="utf-8", errors="ignore")
+    ann = extract_announcement(raw_text)
+    if ann:
+        clauses.insert(0, ann)
     OUT.parent.mkdir(parents=True, exist_ok=True)
 
     with OUT.open("w", encoding="utf-8") as f:
@@ -273,9 +348,10 @@ def main():
             c.pop("lines", None)
             f.write(json.dumps(c, ensure_ascii=False) + "\n")
 
-    body_clauses = [c for c in clauses if not c.get("is_explanation") and not c["is_appendix"]]
+    fm_clauses = [c for c in clauses if c.get("is_front_matter")]
+    body_clauses = [c for c in clauses if not c.get("is_explanation") and not c["is_appendix"] and not c.get("is_front_matter")]
     exp_clauses = [c for c in clauses if c.get("is_explanation")]
-    apx_clauses = [c for c in clauses if c["is_appendix"]]
+    apx_clauses = [c for c in clauses if c["is_appendix"] and not c.get("is_explanation")]
 
     ch_stats = {}
     for c in body_clauses:
@@ -291,6 +367,9 @@ def main():
         "body_clause_total": len(body_clauses),
         "explanation_clause_total": len(exp_clauses),
         "appendix_clause_total": len(apx_clauses),
+        "front_matter_clause_total": len(fm_clauses),
+        "tables_detached": [c["clause_no"] for c in clauses if c.get("has_table")],
+        "ocr_text_fixes_applied": True,
         "body_by_chapter": ch_stats,
         "mandatory": sorted([c["clause_no"] for c in body_clauses if c["clause_type"] == "mandatory"]),
         "ocr_fixed_count": sum(1 for c in clauses if c.get("ocr_fixed")),

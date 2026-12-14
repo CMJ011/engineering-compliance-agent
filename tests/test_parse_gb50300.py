@@ -25,7 +25,8 @@ class TestParseGB50300(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.all = load()
-        cls.body = [c for c in cls.all if not c["is_explanation"] and not c["is_appendix"]]
+        cls.body = [c for c in cls.all
+                    if not c["is_explanation"] and not c["is_appendix"] and not c.get("is_front_matter")]
         cls.report = json.loads(REPORT.read_text(encoding="utf-8"))
 
     def test_body_clause_count(self):
@@ -74,6 +75,30 @@ class TestParseGB50300(unittest.TestCase):
     def test_appendix_clauses(self):
         self.assertEqual({c["clause_no"] for c in self.all if c["is_appendix"]},
                          {"D.0.1", "D.0.2", "H.0.1", "H.0.2"})
+
+    def test_announcement_chunk_exists(self):
+        fm = [c for c in self.all if c.get("is_front_matter")]
+        self.assertEqual(len(fm), 1)
+        self.assertEqual(fm[0]["clause_no"], "公告193号")
+        self.assertIn("5.0.8", fm[0]["text"])
+        self.assertIn("6.0.6", fm[0]["text"])
+        self.assertIn("强制性条文", fm[0]["text"])
+
+    def test_table_309_is_detached_from_text(self):
+        c = next(x for x in self.body if x["clause_no"] == "3.0.9")
+        self.assertTrue(c.get("has_table"))
+        self.assertEqual(c.get("table_status"), "raw_needs_rebuild")
+        # 危险数字（表格内容）绝不能混进条文正文
+        self.assertNotIn("2~15", c["text"])
+        self.assertNotIn("151~280", c["text"])
+        self.assertNotIn("表 3.0.9 检验批最小抽样数量", c["text"])
+        self.assertTrue((ROOT / "data" / "parsed" / "tables" / "3.0.9.table.raw.txt").exists())
+
+    def test_ocr_text_fixes_applied(self):
+        bad = ["丁-程", "进人施工", "项日", "规定 z", "用卢", "repaJ", "bui1ding", "evidentia1", "10t"]
+        for c in self.all:
+            for b in bad:
+                self.assertNotIn(b, c["text"], f"{c['chunk_id']} 仍含 OCR 错字 {b!r}")
 
 
 if __name__ == "__main__":

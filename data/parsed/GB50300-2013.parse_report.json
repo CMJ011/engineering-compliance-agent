@@ -3,10 +3,15 @@
   "doc": "GB50300-2013",
   "source_file": "F:\\engineering-compliance-agent\\data\\parsed\\GB50300-2013.raw.txt",
   "raw_chars": 58254,
-  "clause_total": 91,
+  "clause_total": 92,
   "body_clause_total": 52,
   "explanation_clause_total": 35,
   "appendix_clause_total": 4,
+  "front_matter_clause_total": 1,
+  "tables_detached": [
+    "3.0.9"
+  ],
+  "ocr_text_fixes_applied": true,
   "body_by_chapter": {
     "第1章 总则": 3,
     "第2章 术语": 17,
@@ -45,7 +50,7 @@
   "text_len": {
     "min": 21,
     "max": 266,
-    "avg": 85.5
+    "avg": 83.1
   },
   "gaps": {},
   "manual_review": [],
