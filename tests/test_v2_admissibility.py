@@ -35,6 +35,24 @@ class TestAdmissibilitySemantics(unittest.TestCase):
             self.assertTrue(r["admissible"], c["chunk_id"])
             self.assertNotIn("manual_review", r["reasons"])
 
+    def test_mandatory_floor_unverified_is_warning_only(self):
+        """护栏：unverified 只是质量警告，任何情况下不得据此排除平台强制底线。"""
+        base = dict(self.sup["GB55032-2022#4.2.2"])
+        for vs in ("unverified", None, "verified"):
+            r = admissibility(dict(base, verification_status=vs))
+            self.assertTrue(r["admissible"], vs)
+            self.assertEqual(r["reasons"], [], vs)
+        self.assertIn("platform_unverified_text",
+                      admissibility(dict(base, verification_status="unverified"))["warnings"])
+        self.assertIn("mandatory_floor_unverified",
+                      admissibility(dict(base, verification_status=None))["warnings"])
+        self.assertEqual(admissibility(dict(base, verification_status="verified"))["warnings"],
+                         [])
+
+    def test_mandatory_floor_not_in_force_still_excluded(self):
+        c = dict(self.sup["GB55032-2022#4.2.2"], status="abolished")
+        self.assertFalse(admissibility(c)["admissible"])
+
     def test_manual_review_blocked(self):
         c = dict(self.sup["GB50300-2013#5.0.1"], verification_status="manual_review")
         r = admissibility(c)
