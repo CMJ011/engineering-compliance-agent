@@ -1,6 +1,6 @@
 /* ==========================================================================
    基线 · 工程资料合规问答
-   Visual system: editorial paper + engineering drawing + ink teal
+   Visual system: high-contrast white + ink black + restrained status color
    ========================================================================== */
 :root {
   --paper: #f2eee3;
@@ -596,3 +596,309 @@ a { color: var(--teal); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.001ms !important; }
 }
+
+/* ==========================================================================
+   HIGH CONTRAST / NO BACKGROUND
+   用户反馈：纸感底色与低对比文字费眼。
+   这里集中覆盖为纯白背景、近黑正文、细黑边框；只保留深色功能状态。
+   ========================================================================== */
+:root {
+  --paper: #ffffff;
+  --paper-2: #ffffff;
+  --card: #ffffff;
+  --ink: #0a0a0a;
+  --ink-soft: #1a1a1a;
+  --muted: #3d3d3d;
+  --muted-2: #555555;
+  --line: #c6c6c6;
+  --line-strong: #111111;
+  --teal: #0a0a0a;
+  --teal-deep: #ffffff;
+  --teal-soft: #ffffff;
+  --ochre: #7a2e00;
+  --ochre-soft: #ffffff;
+  --red: #8b1a1a;
+  --red-soft: #ffffff;
+  --green: #14532d;
+  --green-soft: #ffffff;
+  --blue: #1a1a1a;
+  --shadow: none;
+  --shadow-card: none;
+}
+html, body { background: #ffffff; }
+body {
+  color: var(--ink);
+  background: #ffffff;
+  background-image: none;
+}
+body::before { display: none; }
+::selection { background: #111111; color: #ffffff; }
+
+/* sidebar: white, black text, no tint */
+.sidebar {
+  background: #ffffff;
+  background-image: none;
+  color: var(--ink);
+  border-right: 1px solid #111111;
+  box-shadow: none;
+}
+.sidebar::after { display: none; }
+.brand-mark { color: #111111; }
+.brand-name { color: #000000; }
+.brand-en, .side-tagline, .side-tagline span, .side-meta { color: #444444; }
+.side-rule { background: #cccccc; }
+.nav-item { color: #222222; }
+.nav-item:hover { color: #000000; background: #f3f3f3; }
+.nav-item.active {
+  color: #000000;
+  background: #ffffff;
+  border-left-color: #111111;
+  font-weight: 700;
+}
+.nav-item.active em { color: #111111; }
+.nav-item em { color: #555555; }
+.field-label { color: #333333; }
+.tenant-hint { color: #444444; }
+.side-privacy { color: #222222; border-top-color: #cccccc; }
+.privacy-dot { background: #14532d; box-shadow: none; }
+.side-privacy.warn { color: #7a2e00; }
+.side-privacy.warn .privacy-dot { background: #7a2e00; box-shadow: none; }
+.select-wrap::after { color: #111111; }
+#tenantSelect { color: #111111; background: #ffffff; border-color: #111111; }
+#tenantSelect option { color: #111111; background: #ffffff; }
+
+/* top bar / chips: white with black borders */
+.topbar {
+  background: #ffffff;
+  border-bottom-color: #111111;
+  backdrop-filter: none;
+}
+.topbar-kicker { color: #444444; }
+.chip {
+  color: #111111;
+  background: #ffffff;
+  border-color: #111111;
+}
+.chip::before { background: #111111; opacity: 1; }
+.chip.privacy-chip::before { background: #14532d; }
+.chip.privacy-chip.warn::before { background: #7a2e00; }
+.icon-btn { color: #111111; }
+.icon-btn:hover { color: #000000; border-color: #111111; background: #ffffff; }
+
+/* main / hero: no gradient, no grid, no stamp, no shadow */
+.app-shell, .main, .workspace, .content, .view { background: transparent; }
+.hero {
+  background: #ffffff;
+  background-image: none;
+  border: 1px solid #111111;
+  box-shadow: none;
+}
+.hero::before, .hero-grid, .hero::after, .hero-seal { display: none; }
+.hero h1 { color: #000000; }
+.hero h1 em { color: #111111; }
+.hero-lede { color: #222222; }
+.hero-foot { color: #333333; }
+.hero-foot span::before { border-color: #111111; }
+.kicker { color: #333333; }
+.view-head h1 { color: #000000; }
+.view-head h1 em { color: #111111; }
+.lede { color: #333333; }
+
+/* stats and panels */
+.stat-row { background: #111111; border-color: #111111; }
+.stat { background: #ffffff; }
+.stat-label, .stat-foot { color: #444444; }
+.stat-value { color: #000000; }
+.panel {
+  background: #ffffff;
+  border-color: #c6c6c6;
+  box-shadow: none;
+}
+.boundary-panel { background: #ffffff; background-image: none; }
+.panel-head h3 { color: #000000; }
+.panel-note { color: #444444; }
+.stamp-mini { color: #111111; border-color: #111111; }
+.boundary-copy, .boundary-list li { color: #222222; }
+.quick-prompt { background: #ffffff; border-top-color: #cccccc; }
+.quick-prompt:hover .quick-arrow { color: #000000; }
+.quick-label { color: #7a2e00; }
+.quick-query { color: #000000; }
+.quick-desc { color: #333333; }
+.quick-arrow { color: #444444; }
+.text-link { color: #111111; border-bottom-color: #111111; }
+.principle-list li { border-top-color: #cccccc; }
+.principle-list b { color: #000000; }
+.principle-list small { color: #333333; }
+.recent-decision { background: #ffffff; border-top-color: #cccccc; }
+.recent-decision .recent-query { color: #000000; }
+.recent-decision .recent-meta { color: #444444; }
+.empty-mini { color: #333333; }
+.decision-pill { color: #333333; background: #ffffff; border-color: #999999; }
+.decision-pill.resolved { color: #14532d; border-color: #14532d; background: #ffffff; }
+.decision-pill.chosen { color: #7a2e00; border-color: #7a2e00; background: #ffffff; }
+
+/* chat / messages */
+.chat-panel { background: #ffffff; border-color: #111111; box-shadow: none; }
+.chat-scroll { background: #ffffff; }
+.empty-chat h3 { color: #000000; }
+.empty-chat p { color: #333333; }
+.empty-chat-mark { color: #111111; border-color: #111111; }
+.brand-mini { color: #111111; background: #ffffff; border-color: #111111; }
+.user-rail { color: #333333; border-color: #777777; }
+.message-meta { color: #333333; }
+.user-bubble { color: #000000; background: #ffffff; border-color: #111111; border-left-color: #111111; }
+.answer-text { color: #1a1a1a; }
+.answer-lead { color: #000000; }
+.citations-label { color: #444444; }
+.cite-chip { color: #111111; background: #ffffff; border-color: #666666; }
+.cite-chip:hover { color: #ffffff; background: #111111; border-color: #111111; }
+.standard-reminders { border-top-color: #cccccc; }
+.reminder { color: #222222; border-left-color: #7a2e00; }
+.reminder.bad { color: #8b1a1a; border-left-color: #8b1a1a; }
+.reminder.good { border-left-color: #14532d; }
+.loading-block { color: #333333; }
+.loading-dots i { background: #111111; }
+.error-message { color: #8b1a1a; background: #ffffff; border-left-color: #8b1a1a; }
+.contract-block { background: #ffffff; color: #222222; border-left-color: #111111; }
+.contract-block b { color: #333333; }
+
+/* gates / tags / verdict */
+.gate-ok { color: #14532d; border-color: #14532d; background: #ffffff; }
+.gate-warn { color: #7a2e00; border-color: #7a2e00; background: #ffffff; }
+.gate-danger { color: #8b1a1a; border-color: #8b1a1a; background: #ffffff; }
+.gate-muted { color: #333333; border-color: #777777; background: #ffffff; }
+.gate-info { color: #111111; border-color: #111111; background: #ffffff; }
+.verdict-card { background: #ffffff; border-color: #c6c6c6; box-shadow: none; }
+.verdict-reason { color: #444444; }
+.verdict-answer { color: #222222; border-top-color: #cccccc; }
+.verdict-meta { color: #444444; border-top-color: #cccccc; }
+.verdict-meta b { color: #111111; }
+.tag { background: #ffffff; }
+.tag-mandatory { color: #8b1a1a; border-color: #8b1a1a; }
+.tag-client { color: #111111; border-color: #111111; }
+.tag-recommended { color: #7a2e00; border-color: #7a2e00; }
+.tag-template { color: #444444; border-color: #777777; background: #ffffff; }
+.tag-neutral { color: #444444; border-color: #777777; }
+.basis-card { background: #ffffff; border-color: #c6c6c6; }
+.basis-card.minimum { border-left-color: #8b1a1a; }
+.basis-card.related { border-left-color: #111111; }
+.basis-title { color: #000000; }
+.basis-meta { color: #444444; }
+.basis-text { color: #222222; }
+.requirement-details summary { color: #333333; }
+.requirement-details pre { color: #222222; background: #ffffff; border-color: #cccccc; }
+.section-label { color: #444444; }
+.section-label::after { background: #cccccc; }
+
+/* conflict options */
+.option-card { background: #ffffff; border-color: #c6c6c6; border-left-color: #111111; }
+.option-card.inadmissible { background: #ffffff; border-left-color: #8b1a1a; }
+.option-card.is-previous { box-shadow: inset 0 0 0 2px #111111; }
+.option-kicker { color: #444444; }
+.option-title { color: #000000; }
+.option-meta { color: #444444; }
+.option-text { color: #111111; }
+.option-bottom { border-top-color: #cccccc; }
+.option-note { color: #7a2e00; }
+.option-note.bad { color: #8b1a1a; }
+.option-button { color: #111111; border-color: #111111; background: #ffffff; }
+.option-button:hover { color: #ffffff; background: #111111; }
+.option-button:disabled { color: #555555; border-color: #999999; background: #ffffff; }
+.option-previous { color: #ffffff; background: #111111; }
+.previous-choice { color: #333333; border-color: #777777; background: #ffffff; }
+.resolved-card { background: #ffffff; border-color: #14532d; border-left-color: #14532d; }
+.resolved-kicker { color: #14532d; }
+.resolved-card .answer-text { color: #111111; }
+
+/* evidence */
+.evidence { border-left-color: #111111; }
+.evidence-top { border-bottom-color: #cccccc; }
+.evidence-top h3 { color: #000000; }
+.evidence-count { color: #333333; border-color: #111111; }
+.evidence-card { background: #ffffff; border-color: #c6c6c6; border-left-color: #111111; }
+.evidence-card.is-active { border-left-color: #000000; background: #ffffff; }
+.evidence-card.kind-minimum { border-left-color: #8b1a1a; }
+.evidence-card.kind-option { border-left-color: #111111; }
+.evidence-card-head .evidence-ref { color: #444444; }
+.evidence-title { color: #000000; }
+.evidence-meta { color: #444444; }
+.evidence-text { color: #222222; }
+.empty-evidence { color: #444444; }
+.empty-mark { color: #999999; }
+.empty-evidence small { color: #555555; }
+
+/* requirement form */
+.check-form-panel { background: #ffffff; }
+#checkInput, #askInput { color: #000000; background: #ffffff; border-color: #777777; }
+#checkInput:focus, #askInput:focus { border-color: #111111; background: #ffffff; }
+#checkInput::placeholder, #askInput::placeholder { color: #666666; }
+.form-hint { color: #444444; }
+.check-empty { color: #333333; background: #ffffff; border-color: #111111; }
+.prompt-label { color: #444444; }
+.suggestion { color: #222222; background: #ffffff; border-color: #999999; }
+.suggestion:hover { color: #ffffff; background: #111111; border-color: #111111; }
+.composer { background: #ffffff; border-color: #111111; box-shadow: none; }
+#askInput { background: transparent; border: 0; }
+.send-btn { color: #ffffff; background: #111111; border-color: #111111; }
+.send-btn:hover { background: #333333; }
+.composer-note { color: #444444; }
+
+/* decisions */
+.decision-row { color: #111111; background: #ffffff; border-color: #c6c6c6; border-left-color: #111111; }
+.decision-row:hover { background: #f5f5f5; border-left-color: #000000; }
+.decision-id { color: #444444; }
+.decision-query { color: #000000; }
+.decision-meta { color: #444444; }
+.decision-side small { color: #444444; }
+.decision-empty { color: #333333; background: #ffffff; border-color: #111111; }
+.decision-empty b { color: #000000; }
+
+/* modal / toast */
+.modal { color: #111111; background: #ffffff; border-color: #111111; }
+.modal-option { background: #ffffff; border-color: #c6c6c6; border-left-color: #111111; }
+.modal-close { color: #111111; border-color: #111111; }
+.modal-note { color: #444444; }
+.input, .textarea { color: #111111; background: #ffffff; border-color: #777777; }
+.input:focus, .textarea:focus { border-color: #111111; }
+.modal-error { color: #8b1a1a; background: #ffffff; border-left-color: #8b1a1a; }
+.toast { color: #ffffff; background: #111111; border-left-color: #ffffff; }
+.toast.warn { color: #ffffff; background: #111111; border-left-color: #d4a55c; }
+.toast.error { color: #ffffff; background: #111111; border-left-color: #ff9f8f; }
+
+/* 阅读优先级：正文和依据放大，减少小字造成的疲劳 */
+.answer-text, .verdict-answer { font-size: 14px; line-height: 1.82; }
+.verdict-reason { font-size: 10px; color: #333333; }
+.verdict-meta { font-size: 10px; }
+.verdict-meta b { color: #000000; }
+.evidence-title { font-size: 17px; }
+.evidence-ref, .evidence-meta { font-size: 10px; }
+.evidence-text { font-size: 13px; line-height: 1.75; color: #111111; }
+.basis-title { font-size: 16px; }
+.basis-meta { font-size: 10px; }
+.basis-text { font-size: 13px; line-height: 1.75; }
+.option-title { font-size: 21px; }
+.option-kicker, .option-meta { font-size: 10px; }
+.option-text { font-size: 14px; line-height: 1.78; }
+.contract-block { font-size: 13px; line-height: 1.75; }
+.reminder { font-size: 12px; }
+.message-meta, .cite-chip, .gate-badge { font-size: 10px; }
+.quick-desc { font-size: 12px; }
+.stat-label, .panel-note, .quick-label, .prompt-label { font-size: 10px; }
+.stat-foot { font-size: 11px; }
+.decision-query { font-size: 19px; }
+.decision-meta, .decision-id { font-size: 10px; }
+.side-tagline { font-size: 13px; }
+.side-privacy, .side-meta, .side-tagline span, .brand-en { font-size: 11px; }
+.field-label, .tenant-hint { font-size: 11px; }
+.chip { font-size: 10px; }
+.nav-item { font-size: 14px; }
+.suggestion { font-size: 12px; }
+.cite-chip { padding: 6px 9px; }
+.muted, .lede, .panel-note, .decision-query, .option-text, .basis-text { color: #111111; }
+.lede, .boundary-copy, .empty-chat p, .decision-meta, .recent-meta, .option-meta,
+.evidence-meta, .basis-meta, .verdict-reason, .verdict-meta, .modal-note,
+.composer-note, .form-hint, .judge-note, .decision-id, .stat-label, .stat-foot,
+.prompt-label, .quick-desc, .input::placeholder, #askInput::placeholder,
+#checkInput::placeholder { color: #333333; }
+
+
