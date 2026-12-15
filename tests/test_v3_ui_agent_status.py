@@ -4,10 +4,12 @@ bootstrap 状态结构、前端静态 JS/HTML 真实字段绑定（非硬编码�
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import unittest
+from contextlib import contextmanager
 from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -16,6 +18,29 @@ sys.path.insert(0, str(ROOT))
 import web.server as srv  # noqa: E402
 from src.agent import Agent  # noqa: E402
 from src.generate.llm_client import LLMClient, LLMError  # noqa: E402
+from src.tenancy.registry import create_tenant, delete_tenant  # noqa: E402
+from src.v2.search import clear_cache  # noqa: E402
+
+
+@contextmanager
+def demo_acme_tenant():
+    """确保 demo-acme 演示租户存在：干净 clone 中临时创建并在结束后清理；
+    已有真实 demo-acme 时绝不删除。"""
+    p = ROOT / "tenants" / "demo-acme"
+    created = False
+    if not p.is_dir():
+        create_tenant("demo-acme")
+        clear_cache()
+        created = True
+    try:
+        yield
+    finally:
+        if created:
+            try:
+                delete_tenant("demo-acme")
+            except Exception:  # noqa: BLE001
+                pass
+            clear_cache()
 
 Q_QA = "检验批容量是 100 时，最小抽样数量是多少"
 Q_REQ = "甲方要求只验收一般项目可以吗"
@@ -108,13 +133,12 @@ class TestAgentFieldTypesAndPassages(unittest.TestCase):
         self.assertEqual(out["agent_version"], "single-agent-v1")
 
     def test_demo_acme_privacy_blocked_fields(self):
-        if not (ROOT / "tenants" / "demo-acme").is_dir():
-            self.skipTest("demo-acme 演示租户不存在")
         os.environ.pop("ALLOW_EXTERNAL_LLM_FOR_PRIVATE", None)
         llm = StageLLM([PLAN_QA], [GOOD_QA],
                        base_url="https://api.example.invalid/v1",
                        api_key="sk-test", model="deepseek-flash")
-        out, se, ce = Agent(tenant_id="demo-acme", llm=llm, use_llm=True).check(Q_QA)
+        with demo_acme_tenant():
+            out, se, ce = Agent(tenant_id="demo-acme", llm=llm, use_llm=True).check(Q_QA)
         self.assertEqual(se, [])
         self.assertEqual(ce, [])
         assert_agent_fields(self, out)
@@ -170,6 +194,14 @@ class TestBootstrapAgentStatus(unittest.TestCase):
         self.assertIn(a["provider"], ("", "local", "external"))
         self.assertIsInstance(a["external_allowed_for_private"], bool)
         self.assertIsInstance(a["use_llm_env"], bool)
+        # UI 测试数来自 V3 验收日志（真实数据），不再读 V2 的 236
+        v3_log = ROOT / "eval" / "acceptance_v3" / "01_unittest.log"
+        self.assertTrue(v3_log.exists(), "eval/acceptance_v3/01_unittest.log 缺失")
+        m = re.search(r"Ran\s+(\d+)\s+tests", v3_log.read_text(encoding="utf-8"))
+        self.assertIsNotNone(m)
+        self.assertEqual(b["stats"]["tests"], int(m.group(1)))
+        self.assertEqual(b["app"]["tests"], int(m.group(1)))
+        self.assertEqual(srv._tests_count(), int(m.group(1)))
         # 不暴露任何密钥字段
         dumped = json.dumps(b, ensure_ascii=False)
         self.assertNotIn("api_key", dumped)
@@ -238,17 +270,15 @@ class TestApiReturnsAgentFields(unittest.TestCase):
             self.assertEqual(r2["check_errors"], [])
 
     def test_api_ask_demo_acme_privacy_blocked(self):
-        if not (ROOT / "tenants" / "demo-acme").is_dir():
-            self.skipTest("demo-acme 演示租户不存在")
-
         def make_agent(tenant_id="platform", **kw):
             llm = StageLLM([PLAN_QA], [GOOD_QA],
                            base_url="https://api.example.invalid/v1",
                            api_key="sk-test", model="deepseek-flash")
             return Agent(tenant_id=tenant_id, llm=llm, use_llm=True)
 
-        with patch.object(srv, "Agent", make_agent):
-            r = srv._api_ask({"tenant_id": "demo-acme", "query": Q_QA})
+        with demo_acme_tenant():
+            with patch.object(srv, "Agent", make_agent):
+                r = srv._api_ask({"tenant_id": "demo-acme", "query": Q_QA})
         out = r["result"]
         assert_agent_fields(self, out)
         self.assertFalse(out["llm_used"])
@@ -283,6 +313,8 @@ class TestFrontendStaticAgentStatus(unittest.TestCase):
                       "privacy_blocked_external_llm", "私有内容未外发",
                       "Agent: ON", "Agent: OFF", "未配置"):
             self.assertIn(token, self.js, token)
+        self.assertIn("app.tests || stats.tests", self.js)
+        self.assertIn('id="sideTests"', self.html)
         # 不得硬编码假模型名或旧的固定文案
         self.assertNotIn("deepseek-flash", self.js)
         self.assertNotIn("RULE ENGINE", self.js)

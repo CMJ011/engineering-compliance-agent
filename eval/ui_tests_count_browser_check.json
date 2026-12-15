@@ -1,0 +1,14 @@
+{
+  "after_first_load": {
+    "sideTests": "283 TESTS",
+    "bootstrap_app_tests": 283,
+    "bootstrap_stats_tests": 283,
+    "source": "eval/acceptance_v3/01_unittest.log"
+  },
+  "after_refresh": {
+    "sideTests": "283 TESTS",
+    "bootstrap_app_tests": 283,
+    "bootstrap_stats_tests": 283,
+    "source": "eval/acceptance_v3/01_unittest.log"
+  }
+}

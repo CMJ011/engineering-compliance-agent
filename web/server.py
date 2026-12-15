@@ -54,14 +54,25 @@ _MIME = {
 
 
 def _tests_count():
-    """从最终验收日志读取测试数（只读展示；不参与规则）。"""
+    """从最新 V3 验收日志读取测试数（只读展示；不参与规则；不硬编码数字）。"""
+    v3_dir = ROOT / "eval" / "acceptance_v3"
+    candidates = []
     try:
-        text = (ROOT / "eval" / "acceptance_v2" / "01_unittest.log").read_text(
-            encoding="utf-8", errors="replace")
-        m = re.search(r"Ran\s+(\d+)\s+tests", text)
-        return int(m.group(1)) if m else None
+        candidates.extend(sorted(v3_dir.glob("*unittest*.log"),
+                                 key=lambda p: p.stat().st_mtime, reverse=True))
     except Exception:  # noqa: BLE001
-        return None
+        pass
+    # 兼容旧 V2 日志（仅在 V3 日志不存在时回退）
+    candidates.append(ROOT / "eval" / "acceptance_v2" / "01_unittest.log")
+    for path in candidates:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            m = re.search(r"Ran\s+(\d+)\s+tests", text)
+            if m:
+                return int(m.group(1))
+        except Exception:  # noqa: BLE001
+            continue
+    return None
 
 
 def _count_json_list(path, key):

@@ -7,6 +7,14 @@ import json
 import pathlib
 import sys
 
+# GBK 控制台直接 print '⊆' 等字符会抛 UnicodeEncodeError；入口统一切到 UTF-8（无法切换时忽略）
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        if _stream is not None and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
