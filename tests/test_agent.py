@@ -131,6 +131,8 @@ class TestAgentBase(unittest.TestCase):
         self.saved = {k: os.environ.get(k) for k in ENV_KEYS}
         for k in ENV_KEYS:
             os.environ.pop(k, None)
+        # 测试隔离：本地 .env 可显式开启私有外部 LLM，但单元测试默认验证“未授权即阻断”
+        os.environ["ALLOW_EXTERNAL_LLM_FOR_PRIVATE"] = "false"
         _clean()
 
     def tearDown(self):

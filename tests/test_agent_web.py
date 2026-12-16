@@ -59,8 +59,8 @@ class TestWebServerAgentWiring(unittest.TestCase):
         self.assertEqual(res["result"]["answer"], "agent-choice")
         self.assertEqual(res["result"]["decision_id"], "D-1")
 
-    def test_static_frontend_untouched(self):
-        # 前端冻结：静态目录只允许原有 4 个文件，且 server.py 不再硬编码 use_llm=False
+    def test_static_files_and_agent_wiring(self):
+        # 静态目录保持 4 个文件；server.py 不再硬编码 use_llm=False，且经 Agent 入口
         files = sorted(p.name for p in (ROOT / "web" / "static").iterdir())
         self.assertEqual(files, ["app.css", "app.js", "favicon.svg", "index.html"])
         src = (ROOT / "web" / "server.py").read_text(encoding="utf-8")

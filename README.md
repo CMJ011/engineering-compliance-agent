@@ -38,7 +38,7 @@
 | 冲突处理 | `gate=conflict`：不输出单一结论，列出 `options[]` 与 `admissible` / `admissible_reason`；客户选择后由 `resolve_decision` / `apply_choice` 生成确定性结论并写入 JSONL 决策日志 |
 | 单 Agent LLM 主链路 | LLM Planner（严格 JSON action 协议）→ 确定性工具 → LLM Synthesizer → Verifier；不做多 Agent |
 | 隐私与脱敏 | 私有租户 + 外部 LLM 默认阻止；本地模型放行；显式授权才发送最小必要内容；输出/日志/异常脱敏 |
-| 本地 Web UI | Python 标准库 HTTP 服务（`web/server.py`，无 FastAPI 依赖）；真实字段显示 Agent/LLM 状态与步骤 |
+| 本地 Web UI | Python 标准库 HTTP 服务（`web/server.py`，无 FastAPI 依赖）；单工作区纯白问答封面（前端不展示资料域选择；标准库 + 用户上传文件双库检索，引用标注「标准库」/「你提供的文件」） |
 
 ---
 
@@ -91,7 +91,7 @@
 | `LLM_API_KEY` | — | 远端模型必填；本地模型可留空；不写入日志/报告 |
 | `LLM_MODEL` | — | 当前使用 `deepseek-flash`（备选 `deepseek-v4-pro`）或本地模型名 |
 | `USE_LLM` | `false` | 仅控制 `Pipeline._try_llm` 语言层改写与 `requirement_check` 的 LLM 抽取入口；**不控制 Agent** |
-| `ALLOW_EXTERNAL_LLM_FOR_PRIVATE` | `false` | 私有租户是否显式允许外部 LLM；`false` 时私有内容默认不外发（本地模型不受限） |
+| `ALLOW_EXTERNAL_LLM_FOR_PRIVATE` | `false` | 私有租户是否显式允许外部 LLM；`false` 时私有内容默认不外发（本地模型不受限）。本机演示可在 `.env` 显式设为 `true`，让上传文件问答由 DeepSeek 精炼答案（只发送用户问题 + 1~2 条主依据原文；真实合同慎用） |
 
 > 无 key 或模型不可用时：Agent 自动回退确定性短回答模板，返回 `fallback=not_configured` / `llm_error` 等真实字段；不会假装调用 LLM。
 
@@ -136,7 +136,8 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 
 - 平台-only 路径：平台检索、门控与短回答；平台问题与合同问题按域路由。
 - 租户路径：两库同时检索（不设私有优先）→ 适用性 → 可采性 → 版本/重复 → 甲方明确要求 → 严格度 → 缺口互补 → 拒答；需要客户选择时返回 `gate=conflict`。
-- 演示租户 `demo-acme` 位于 `tenants/demo-acme/`（`gitignored`，本地 synthetic 数据）；可用 `python tools/demo_v2.py` 重建；Web UI 默认资料域为 `demo-acme`，可切换到“平台基准库”。
+- 演示租户 `demo-acme` 位于 `tenants/demo-acme/`（`gitignored`，本地 synthetic 数据）；可用 `python tools/demo_v2.py` 重建；用于既有评估与 Agent live smoke。
+- Web UI 使用后端隐藏的单一工作区租户（`bootstrap.workspace_tenant`，优先 `tenant-demo`）；前端不展示资料域/租户选择器；每次提问自动同时检索平台标准库 + 该工作区用户上传文件，引用标注出处。
 - 租户管理 CLI：`python tools/tenant_admin.py list|create|delete|paths|mark|contract`。
 
 ---
@@ -162,17 +163,17 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 
 ### 本地 Web UI
 
-- 入口：`python web/server.py --host 127.0.0.1 --port 8765 --open`；默认只监听本机；无账号/登录/上传/SaaS。
+- 入口：`python web/server.py --host 127.0.0.1 --port 8765 --open`；默认只监听本机；无账号/登录/SaaS；支持本机私有资料上传（仅私有租户，PDF/DOCX/TXT/MD 基础文本解析）。
 - 后端：Python 标准库 `ThreadingHTTPServer`；静态页面位于 `web/static/`。
 - 端口互斥：同一端口只允许一个 `web/server.py`；端口被占用时报 `PORT_IN_USE`、退出码 2，不自动结束其他进程；可用 `--port` 指定其他端口。
 - 接口：
-  - `GET /api/bootstrap`：应用信息、统计、租户列表、隐私状态与 `app.agent`（`enabled / llm_configured / model / local_model / provider / external_allowed_for_private`；兼容保留 `app.privacy`）
+  - `GET /api/bootstrap`：应用信息、统计、租户列表、`workspace_tenant`（前端隐藏工作区）、隐私状态与 `app.agent`（`enabled / llm_configured / model / local_model / provider / external_allowed_for_private`；兼容保留 `app.privacy`）
   - `POST /api/ask`：`{tenant_id, query}` → Agent 结果
   - `POST /api/requirement`：`{tenant_id, text}` → 强制 requirement_check 工具 + Agent 字段
   - `POST /api/choice`：`{tenant_id, decision_id, option_id, chosen_by, reason}` → 客户选择后的确定性结论
+  - `POST /api/upload`：`{tenant_id, filename, content_base64, mark_requirement}` → 本机私有资料上传到当前私有租户（PDF/DOCX/TXT/MD，≤8 MB；不写入平台库）
   - `GET /api/decisions`、`GET /api/decision`：决策日志查询与回放
-- 真实字段显示：每条 assistant 消息 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；侧栏显示 Agent ON/OFF、LLM 配置/模型（无 key 显示“未配置”）、当前资料域与隐私限制；折叠区“查看 Agent 步骤”仅展示 `tool_trace` 步骤与状态；隐私阻断时明确提示“私有内容未外发，已回退规则”。
-- UI 测试数读取 `eval/acceptance_v3/01_unittest.log` 的真实 `Ran N tests`（当前 283），不使用手写数字。
+- 真实字段显示：当前为单工作区纯白问答封面（侧栏私有资料上传 + 状态、居中标题/大圆角输入框、对话区；不展示资料域/租户选择）；左侧 `#agentStatus` 读取 `app.agent`（Agent 开关、LLM 模型/配置）；每条回答 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；引用依据卡片分别标注「标准库」与「你提供的文件」；折叠区“查看步骤”仅展示 `tool_trace`。界面不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明；隐私阻断策略仍由后端强制执行。同一会话内上传文件保存在后端隐藏工作区、问答保存在 sessionStorage，切换/刷新不丢；前端不展示数据库统计、条文库内容、工作台/要求判断/决策日志页面。
 - 说明详见 [web/README.md](web/README.md)。
 
 ---
@@ -187,7 +188,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 | 显式授权 | `ALLOW_EXTERNAL_LLM_FOR_PRIVATE=true` 时允许发送**最小必要**内容（Planner 只发送用户问题；Synthesizer 只发送主依据观测与规则结论，不发送整个语料/不相关私有库内容） |
 | 统一判定入口 | `src/generate/privacy.py::llm_privacy_decision`；Agent 每次 Planner/Synthesizer 调用前、Pipeline 语言层与 requirement_check 抽取、CLI 均调用，不能绕过 |
 | 脱敏 | `src/generate/redact.py`：输出/异常/决策日志不出现 API key/Bearer/Authorization（保留 `mask_key`）；日志 query/内容对手机号、身份证号、邮箱、`sk-...`、`api_key=...` 脱敏 |
-| 默认演示租户 | Web UI 默认 `demo-acme` 为私有租户，外部 LLM 默认被阻止；切到“平台基准库”或配置本地模型即可看到 LLM 参与 |
+| 默认演示租户 | Web UI 使用隐藏工作区租户（`bootstrap.workspace_tenant`，优先 `tenant-demo`），前端不提供资料域切换；私有租户下外部 LLM 默认被阻止并回退规则；后端 API/CLI 仍可按 `tenant_id` 查询其他租户 |
 
 - **GF-2017-0201 是参考模板，不是用户合同**；未提供用户合同时只输出“未提供合同：无法确认合同约定”，不推断“合同未约定”。
 - 冲突 `gate=conflict` 跳过 Synthesizer，LLM 不能选边；客户选择结论由 `resolve_decision` 确定性生成。
@@ -221,7 +222,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 - 平台人工标注覆盖仅 **5 条**（**V2-20**），其余 571 条 `requirement_key/strictness=null`。
 - 部分标准题 top1 非期望；多条文完整依据上限 8 条，短回答只引主依据（**B-10 / B-18**）。
 - 单 Agent、无多 Agent；Planner 采用严格 JSON action 协议，不使用 OpenAI function calling。
-- 输入只支持文本层 PDF/docx/txt/JSONL，不做扫描件 OCR；无账号/上传界面/多租户 SaaS。
+- 输入支持文本层 PDF/docx/txt/JSONL 与前端私有资料上传（PDF/DOCX/TXT/MD，基础文本提取），不做扫描件 OCR；无账号/多租户 SaaS；上传文件默认作为参考资料，勾选“作为项目明确要求”才写入当前租户 manifest。
 - 平台-only 路径采用既有阈值与 coverage 门控；租户路径通过双库合并判定，同一问题两条路径可能一答一拒（当前路径行为，不是放宽阈值）。
 
 完整限制与不宣称项见 [docs/limitations.md](docs/limitations.md)。
@@ -238,3 +239,11 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 - [docs/sources_and_verification.md](docs/sources_and_verification.md)：语料来源与文本核验范围
 - [web/README.md](web/README.md)：本地 Web UI 启动、接口、隐私与边界
 - [data/raw/SOURCE.md](data/raw/SOURCE.md)：语料来源登记与元数据
+
+---
+
+## 交付物
+
+所有本项目交付文件统一放在 `deliverables/`：
+
+- [deliverables/README.md](deliverables/README.md)：设计流程文档、教学 PPT/讲稿、项目问答整理（62 题）与 UI 预览索引

@@ -20,3 +20,7 @@ data/runtime/
 *.sqlite3
 *.db-wal
 *.db-shm
+
+# 第三方公开招标原始文件与全文提取只留本地，不随 GitHub 上传（README 保留来源 URL 与 SHA-256）
+deliverables/test_docs/*.pdf
+deliverables/test_docs/*_全文提取.txt

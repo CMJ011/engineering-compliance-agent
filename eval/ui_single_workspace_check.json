@@ -1,0 +1,34 @@
+{
+  "checkedAt": "2026-12-16T07:48:02.192Z",
+  "page": "http://127.0.0.1:8765/",
+  "chat": {
+    "chatVisible": true,
+    "messages": 4,
+    "meta": "规则回退 · privacy_blocked_external_llm",
+    "sourcesHead": "引用依据\n1\n标准库 1",
+    "hasPrivacyNotice": false,
+    "hasHintText": false,
+    "hasModelPill": false,
+    "hasPrivacyLimit": false,
+    "hasPrivacyBanner": false,
+    "hasDomainWord": false
+  },
+  "cover": {
+    "coverVisible": true,
+    "chatVisible": false,
+    "hasDomainWord": false,
+    "hasTenantSelect": false,
+    "hasTenantList": false,
+    "hasPrivacyBanner": false,
+    "hasModelPill": false,
+    "hasPrivacyLimit": false,
+    "hasModeText": false,
+    "hasHintText": false,
+    "coverControl": "知识范围 · 标准库 + 你提供的文件",
+    "sidebarStatus": "Agent\nON\n模型\ndeepseek-flash · 外部",
+    "uploadVisible": true,
+    "bodyBg": "rgb(255, 255, 255)"
+  },
+  "jsErrors": [],
+  "note": "Edge 可见窗口；已删除隐私提示横幅、回答内隐私说明、模型/规则回退胶囊、侧栏隐私说明；保留真实 meta 与来源出处标签"
+}

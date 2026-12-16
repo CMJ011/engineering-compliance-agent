@@ -7,7 +7,7 @@
     私有内容不进入请求体；即使 USE_LLM=true 也一样。回退规则，fallback 标记
     `privacy_blocked_external_llm`。
   · 显式授权：ALLOW_EXTERNAL_LLM_FOR_PRIVATE=true（true/1/yes/on）且 USE_LLM 开启
-    → 允许发送**最小必要**内容（如 requirement_check 只发用户要求原文，不发私有库条文）。
+    → 允许发送**最小必要**内容（requirement_check 只发用户要求原文；QA 只发 1~2 条主依据原文，不发整个私有库）。
   · 本地模型（localhost / 127.0.0.1 / ::1 / 0.0.0.0）无需开关，始终放行（视为本地）。
   · 平台-only（tenant_id=platform）不受影响，仍按 USE_LLM 控制。
 """

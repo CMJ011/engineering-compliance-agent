@@ -407,6 +407,37 @@ class Agent:
             "domain": domain(query),
         }
 
+    def _workspace_docs(self):
+        """当前工作区已上传的私有文件名（仅标题，用于 Planner 判断能否检索，不进入日志）。"""
+        if self.tenant_id == "platform":
+            return []
+        from src.tenancy.registry import TENANTS_ROOT
+        parsed = TENANTS_ROOT / self.tenant_id / "parsed"
+        if not parsed.exists():
+            return []
+        docs = []
+        for f in sorted(parsed.glob("*.clauses.jsonl")):
+            try:
+                first = f.read_text(encoding="utf-8").splitlines()[0]
+                title = json.loads(first).get("doc_title") or f.name
+            except Exception:  # noqa: BLE001
+                title = f.name
+            if title not in docs:
+                docs.append(title)
+        return docs[:8]
+
+    def _planner_context(self):
+        docs = self._workspace_docs()
+        if not docs:
+            return ""
+        return (
+            "当前工作区已上传 %d 个私有文件（文件名不发送给模型）。\n"
+            "涉及本项目、上传文件或项目要求的问题应选择 search_knowledge"
+            "（系统会自动合并检索平台标准库与此工作区私有文件），"
+            "不要仅因用户未提供文件名而 clarify；只有无法对应任何规范、文件或要求时才 clarify。\n"
+            % len(docs)
+        )
+
     def run(self, query):
         query = str(query or "").strip()
         if not query:
@@ -423,7 +454,9 @@ class Agent:
         # ---- LLM Planner（严格 JSON action 协议；非 function calling） ----
         t0 = time.time()
         try:
-            reply = self._chat(PLANNER_SYS, "用户问题：%s\n只输出严格 JSON 对象。" % query)
+            planner_user = "%s用户问题：%s\n只输出严格 JSON 对象。" % (
+                self._planner_context(), query)
+            reply = self._chat(PLANNER_SYS, planner_user)
         except _PrivacyBlocked as e:
             trace.append({"step": "plan", "mode": "llm", "llm": True, "ok": False,
                           "reason": e.reason, "latency_ms": round((time.time() - t0) * 1000, 1)})

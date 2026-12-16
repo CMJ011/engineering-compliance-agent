@@ -1,0 +1,23 @@
+{
+  "checkedAt": "2026-12-16T16:13:16+0800",
+  "tenant_id": "tenant-demo",
+  "query": "本项目工期是多少天？",
+  "gate": "answer",
+  "llm_used": true,
+  "answer_llm_used": true,
+  "model": "deepseek-flash",
+  "llm_roles": [
+    "planner",
+    "synthesizer"
+  ],
+  "fallback": null,
+  "answer": "本项目工期为合同签订后 120 天。依据《项目专用质量与验收要求_测试私有文件.docx》第 P001 条（本项目工期为合同签订后 120 天）；《公开招标文件_HXJC2025GG056_实验楼修缮改造工程.pdf》第 P001 条（本项目工期为合同签订后120天内完成）。其余依据见依据栏。",
+  "answer_chars": 147,
+  "citations": 16,
+  "primary_citations": 2,
+  "supporting_citations": 14,
+  "schema_errors": [],
+  "standard_citations": 8,
+  "user_citations": 8,
+  "citations_total": 16
+}

@@ -110,6 +110,8 @@ class TestAgentFieldTypesAndPassages(unittest.TestCase):
         self.saved = {k: os.environ.get(k) for k in ENV_KEYS}
         for k in ENV_KEYS:
             os.environ.pop(k, None)
+        # 测试隔离：本地 .env 可显式开启私有外部 LLM，但单元测试默认验证“未授权即阻断”
+        os.environ["ALLOW_EXTERNAL_LLM_FOR_PRIVATE"] = "false"
 
     def tearDown(self):
         for k, v in self.saved.items():
@@ -133,7 +135,7 @@ class TestAgentFieldTypesAndPassages(unittest.TestCase):
         self.assertEqual(out["agent_version"], "single-agent-v1")
 
     def test_demo_acme_privacy_blocked_fields(self):
-        os.environ.pop("ALLOW_EXTERNAL_LLM_FOR_PRIVATE", None)
+        os.environ["ALLOW_EXTERNAL_LLM_FOR_PRIVATE"] = "false"
         llm = StageLLM([PLAN_QA], [GOOD_QA],
                        base_url="https://api.example.invalid/v1",
                        api_key="sk-test", model="deepseek-flash")
@@ -231,6 +233,8 @@ class TestApiReturnsAgentFields(unittest.TestCase):
         self.saved = {k: os.environ.get(k) for k in ENV_KEYS}
         for k in ENV_KEYS:
             os.environ.pop(k, None)
+        # 测试隔离：本地 .env 可显式开启私有外部 LLM，但单元测试默认验证“未授权即阻断”
+        os.environ["ALLOW_EXTERNAL_LLM_FOR_PRIVATE"] = "false"
 
     def tearDown(self):
         for k, v in self.saved.items():
@@ -295,10 +299,27 @@ class TestFrontendStaticAgentStatus(unittest.TestCase):
         cls.css = (ROOT / "web" / "static" / "app.css").read_text(encoding="utf-8")
 
     def test_html_has_agent_status_nodes(self):
-        for el_id in ("sideAgent", "agentSwitch", "agentSwitchRow", "llmConfig",
-                      "agentDomain", "agentPrivacyLimit", "privacyChip",
-                      "sidePrivacy", "composerNote", "checkAgentHint"):
+        # 单工作区纯白问答封面：侧栏私有资料上传/Agent 状态 + 居中封面提问 + 对话区
+        for el_id in ("agentStatus", "uploadSection", "uploadBtn",
+                      "uploadAsReq", "fileInput", "coverView", "chatView",
+                      "messages", "askForm", "askInput", "askBtn",
+                      "suggestions", "newChatBtn"):
             self.assertIn(f'id="{el_id}"', self.html)
+        # 前端不再暴露资料域/租户选择器；不显示隐私/回退提示横幅与文案
+        for removed in ("tenantSelect", "tenantList", "资料域", "select-tenant",
+                        "privacyBanner", "modelPill", "agentPrivacyLimit",
+                        "modeText", "agent-privacy-note"):
+            self.assertNotIn(removed, self.html)
+        for token in ("探索合规的答案之境", "新会话", "知识范围 · 标准库 + 你提供的文件",
+                      "上传私有文件", "composer", "cover-controls", "hero-badge"):
+            self.assertIn(token, self.html, token)
+        for removed_id in ("sideAgent", "statRow", "sideTests", "view-dashboard",
+                           "view-check", "view-decisions", "evidencePanel",
+                           "decisionsList", "modalRoot"):
+            self.assertNotIn(f'id="{removed_id}"', self.html)
+        for removed_text in ("INDEXED CLAUSES", "HUMAN ANNOTATIONS", "TEST SUITE",
+                             "平台 576", "576", "283"):
+            self.assertNotIn(removed_text, self.html)
         self.assertNotIn("默认不调用外部 LLM", self.html)
         self.assertNotIn("规则判定 · 不调用外部 LLM", self.html)
 
@@ -308,13 +329,24 @@ class TestFrontendStaticAgentStatus(unittest.TestCase):
                       "result.tool_trace", "agent.llm_configured",
                       "agent.enabled", "agent.model", "agent.local_model",
                       "agent.external_allowed_for_private", "app.agent",
-                      "agentMetaText", "agentStepsBlock", "privacyNotice",
-                      "查看 Agent 步骤", "规则回退", "LLM · ",
-                      "privacy_blocked_external_llm", "私有内容未外发",
-                      "Agent: ON", "Agent: OFF", "未配置"):
+                      "agentMetaText", "agentStepsBlock",
+                      "查看步骤", "规则回退", "LLM · ",
+                      "未配置", "result.clauses", "result.options",
+                      "/api/ask", "/api/choice", "/api/upload",
+                      "workspace_tenant", "sessionStorage",
+                      "source-origin", "你提供的文件", "标准库",
+                      "data-agent-meta"):
             self.assertIn(token, self.js, token)
-        self.assertIn("app.tests || stats.tests", self.js)
-        self.assertIn('id="sideTests"', self.html)
+        # 单工作区前端：不展示资料域选择器、数据库统计、隐私提示横幅、决策日志接口
+        for removed in ("app.tests || stats.tests", "sideTests", "statRow",
+                        "/api/decisions", "INDEXED CLAUSES", "HUMAN ANNOTATIONS",
+                        "TEST SUITE", "tenantSelect", "tenantList", "select-tenant",
+                        "agentDomain", "privacyBanner", "modelPill",
+                        "agentPrivacyLimit", "privacyNotice", "私有内容未外发",
+                        "privacy_blocked_external_llm", "agent-privacy-note"):
+            self.assertNotIn(removed, self.js, removed)
+        for removed in ("INDEXED CLAUSES", "HUMAN ANNOTATIONS", "TEST SUITE", "资料域"):
+            self.assertNotIn(removed, self.html, removed)
         # 不得硬编码假模型名或旧的固定文案
         self.assertNotIn("deepseek-flash", self.js)
         self.assertNotIn("RULE ENGINE", self.js)
@@ -326,11 +358,15 @@ class TestFrontendStaticAgentStatus(unittest.TestCase):
         self.assertIn("step.ok === false && step.reason", step_fn)
         self.assertNotIn("step.sub_queries.join", step_fn)
         self.assertNotIn("requirement_fields", self.js)
-        # CSS 增量存在且为白底高对比
-        self.assertIn(".side-agent", self.css)
-        self.assertIn(".agent-privacy-note", self.css)
+        # 白底、封面布局、步骤折叠样式；数据库统计与隐私提示样式不进入前端
+        self.assertIn(".agent-status", self.css)
         self.assertIn(".agent-steps", self.css)
         self.assertIn("background: #ffffff", self.css)
+        self.assertIn(".cover", self.css)
+        self.assertIn(".composer", self.css)
+        for removed in ("stats.platform_chunks", "INDEXED CLAUSES", "HUMAN ANNOTATIONS",
+                        "TEST SUITE", "/api/decisions"):
+            self.assertNotIn(removed, self.js, removed)
 
     @unittest.skipUnless(shutil.which("node"), "node not available")
     def test_app_js_syntax_with_node(self):

@@ -1,17 +1,18 @@
 # -*- coding: utf-8 -*-
 """基线 · 工程资料合规问答 — 零依赖本地 Web UI 服务。
 
-只做本机演示/验收界面（前端冻结，仅作为测试查看器；本次只改后端接线）：
+只做本机演示用的简洁检索问答界面（单页：资料域、Agent 状态、提问与回答/引用）：
   - 经 src.agent.Agent（LLM 主链路单 Agent）调用确定性工具（规则直接复用 Pipeline / V2，不复制规则）；
   - AGENT_ENABLED（默认 true）控制是否启用 LLM 主链路；无 key/模型不可用/隐私阻止自动回退确定性结果；
   - 隐私：私有租户 + 外部 LLM 默认阻止（ALLOW_EXTERNAL_LLM_FOR_PRIVATE=false），本地模型放行；
-  - 仅绑定 127.0.0.1，无账号/登录/上传功能；
-  - 静态页面在 web/static/（不改 HTML/CSS/JS）。
+  - 仅绑定 127.0.0.1，无账号/登录；支持本机上传私有文件到当前私有租户（PDF/DOCX/TXT/MD，基础文本解析，不回流平台）；
+  - 静态页面在 web/static/（原生 HTML/CSS/JS，前端不展示数据库统计或条文库内容）。
 
 启动：
     python web/server.py --port 8765
 """
 import argparse
+import base64
 import json
 import mimetypes
 import pathlib
@@ -36,11 +37,13 @@ from src.tenancy.registry import (PLATFORM, decisions_dir, list_tenants,  # noqa
                                   validate_tenant_id)
 from src.tenancy.requirements import (load_contract_manifest,  # noqa: E402
                                       load_manifest)
+from src.tenancy.upload import ingest_upload  # noqa: E402
 from src.v2.decisions import load_decision  # noqa: E402
 from src.v2.search import clear_cache  # noqa: E402
 
 STATIC_DIR = (ROOT / "web" / "static").resolve()
 MAX_BODY = 1024 * 1024
+MAX_UPLOAD_BODY = 16 * 1024 * 1024
 MAX_TEXT = 4000
 
 _MIME = {
@@ -131,6 +134,15 @@ def _tenant_info(tid):
     return info
 
 
+def _workspace_tenant(ids):
+    """前端隐藏的单一工作区租户：优先 tenant-demo，其次 demo-acme；不暴露选择器。"""
+    for cand in ("tenant-demo", "demo-acme"):
+        if cand in ids:
+            return cand
+    priv = [x for x in ids if x != PLATFORM]
+    return priv[0] if priv else PLATFORM
+
+
 def _bootstrap():
     ids = list_tenants()
     if PLATFORM not in ids:
@@ -192,6 +204,7 @@ def _bootstrap():
         },
         "tenants": [_tenant_info(t) for t in ids],
         "default_tenant": default_tenant,
+        "workspace_tenant": _workspace_tenant(ids),
     }
 
 
@@ -286,6 +299,27 @@ def _api_decisions(query):
     return {"ok": True, "tenant_id": tid, "records": _decision_records(tid, limit)}
 
 
+def _api_upload(payload):
+    """本机私有资料上传：只允许写入私有租户，不写入平台库、不调用外部 LLM。"""
+    tid = _validate_tenant(str(payload.get("tenant_id") or PLATFORM))
+    if tid == PLATFORM:
+        raise ValueError("不能上传到平台基准库；请选择私有资料域")
+    filename = str(payload.get("filename") or "").strip()
+    content_b64 = payload.get("content_base64")
+    if not filename:
+        raise ValueError("缺少文件名")
+    if not isinstance(content_b64, str) or not content_b64.strip():
+        raise ValueError("文件内容为空")
+    try:
+        data = base64.b64decode(content_b64, validate=True)
+    except Exception:  # noqa: BLE001
+        raise ValueError("文件内容编码非法")
+    mark = bool(payload.get("mark_requirement", False))
+    result = ingest_upload(tid, filename, data, mark_requirement=mark)
+    clear_cache()
+    return {"ok": True, "result": result}
+
+
 def _api_decision(query):
     tid = _validate_tenant(str((query.get("tenant_id") or [PLATFORM])[0]))
     decision_id = str((query.get("decision_id") or [""])[0]).strip()
@@ -337,12 +371,12 @@ class Handler(BaseHTTPRequestHandler):
             payload["detail"] = str(detail)
         self._json(status, payload)
 
-    def _read_json(self):
+    def _read_json(self, max_bytes=MAX_BODY):
         try:
             length = int(self.headers.get("Content-Length") or "0")
         except ValueError:
             raise ValueError("Content-Length 非法")
-        if length < 0 or length > MAX_BODY:
+        if length < 0 or length > max_bytes:
             raise ValueError("请求体过大")
         raw = self.rfile.read(length) if length else b"{}"
         try:
@@ -403,13 +437,16 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         try:
-            payload = self._read_json()
+            max_body = MAX_UPLOAD_BODY if path == "/api/upload" else MAX_BODY
+            payload = self._read_json(max_body)
             if path == "/api/ask":
                 return self._json(200, _api_ask(payload))
             if path == "/api/requirement":
                 return self._json(200, _api_requirement(payload))
             if path == "/api/choice":
                 return self._json(200, _api_choice(payload))
+            if path == "/api/upload":
+                return self._json(200, _api_upload(payload))
             return self._error(404, "API 不存在")
         except ValueError as exc:
             return self._error(400, exc)
