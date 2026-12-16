@@ -1,7 +1,7 @@
-# 当前验收结果
+# 验收结果
 
-> 当前版本：3.1　｜　当前日期：2026-12-16　｜　测试：**283 tests OK**（干净环境 283 通过、0 skip；带演示租户 283 通过）
-> 验收记录：`eval/acceptance_v3/`（`01_unittest.log` ～ `06_run_c5_tenant.log` 与 `exit_codes.txt`）；六个命令退出码均为 0。
+> 测试：**283 tests OK**（干净环境 283 通过、0 skip；带演示租户 283 通过）
+> 验收记录：`eval/acceptance/`（`01_unittest.log` ～ `06_run_c5_tenant.log` 与 `exit_codes.txt`）；六个命令退出码均为 0。
 
 ## 1. 测试
 
@@ -18,7 +18,7 @@ Ran 283 tests ... OK
   - 干净环境（无 `tenants/demo-acme`）：**283 通过、0 skip**。`tests/test_v3_ui_agent_status.py` 中相关用例在测试内临时创建 `demo-acme` 并在结束后清理（已有 `demo-acme` 时不会删除）。
   - 带演示租户环境（存在 `tenants/demo-acme`）：**283 通过**。
 - 编码：`tools/run_s2.py` 入口将 stdout/stderr 切换为 UTF-8；`PYTHONIOENCODING=gbk` 下 `run_s2.py` 退出码 0。`run_baseline` / `run_b25` / `run_c5` / `run_c5_tenant` / `run_requirement_check` / `run_llm_smoke`（默认不联网）在 GBK 下同样退出码 0。
-- 验收日志：`eval/acceptance_v3/01_unittest.log`（283 tests OK）、`02_run_baseline.log`、`03_run_s2.log`、`04_run_b25.log`、`05_run_c5.log`、`06_run_c5_tenant.log`、`exit_codes.txt`。
+- 验收日志：`eval/acceptance/01_unittest.log`（283 tests OK）、`02_run_baseline.log`、`03_run_s2.log`、`04_run_b25.log`、`05_run_c5.log`、`06_run_c5_tenant.log`、`exit_codes.txt`。
 
 ## 2. 评估结果
 
@@ -83,7 +83,7 @@ python tools/run_agent_smoke.py --use-llm --tenant demo-acme --out eval/agent_sm
 - **页面范围**：类通用问答大模型的纯白首屏：左侧栏（品牌、新会话、私有资料上传、真实 Agent/模型状态，不展示资料域/租户选择）；居中封面（标题「探索合规的答案之境」、「知识范围 · 标准库 + 你提供的文件」、大圆角输入框、示例问题）；提问后进入对话区（用户气泡、助手回答、引用依据及「标准库」/「你提供的文件」出处标签、折叠步骤、底部输入框）。`gate=conflict` 时在回答内展示 `options[]`，可采用选项填写选择人后调用 `/api/choice` 生成确定性结论。不展示数据库统计、条文库内容、测试数、工作台/独立要求判断/决策日志页面，也不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明。
 - **单工作区与同会话持久化**：前端固定使用后端隐藏工作区 `bootstrap.workspace_tenant`（优先 `tenant-demo`）；提问自动做平台标准库 + 工作区用户文件双库合并检索；上传文件写入该工作区私有库，问答写入 `sessionStorage`，刷新同一标签页不丢；「新会话」只清问答不清上传文件。
 - **真实字段显示**：左侧 `#agentStatus` 读取 `/api/bootstrap` 的 `app.agent`（`enabled / llm_configured / model / local_model / external_allowed_for_private`）；每条回答 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；折叠区“查看步骤（N）”只展示 `tool_trace` 的步骤与状态。界面不展示隐私提示横幅、模型胶囊、规则回退胶囊或侧栏隐私说明。
-- **自动化检查**：`tests/test_v3_ui_agent_status.py` 的静态断言覆盖真实字段绑定（非硬编码模型名）、纯白封面结构、不含数据库统计/决策日志接口/旧工作台节点；`tests/test_agent_web.py` 保持静态文件清单与 Agent 接口回归。
+- **自动化检查**：`tests/test_v3_ui_agent_status.py` 的静态断言覆盖真实字段绑定（非硬编码模型名）、纯白封面结构、不含数据库统计/决策日志接口/工作台节点；`tests/test_agent_web.py` 保持静态文件清单与 Agent 接口回归。
 - **单工作区浏览器实测（Edge）**：页面无「资料域」文字、无租户选择器、无隐私提示横幅/规则回退胶囊/侧栏隐私说明；隐藏工作区为 `tenant-demo`；提问「本项目工期是多少天？」同时返回标准库与用户文件引用（共 16 条：标准库 8 / 你提供的文件 8），来源标签分别标注；刷新同一标签页后问答仍在（sessionStorage）；页面无 JS 错误。无提示检查见 [eval/ui_single_workspace_check.json](../eval/ui_single_workspace_check.json)，来源计数见 [eval/ui_llm_refine_check.json](../eval/ui_llm_refine_check.json)。
 - **私有工作区 LLM 精炼实测（2026-12-16）**：本机 `.env` 显式设置 `ALLOW_EXTERNAL_LLM_FOR_PRIVATE=true`；前端提问「本项目工期是多少天？」返回 `llm_used=true`、`answer_llm_used=true`、`model=deepseek-flash`、`llm_roles=["planner","synthesizer"]`、`fallback=null`，回答为一句结论（120 天）而非条文堆叠；引用 16 条中默认只显示 2 条主依据卡片，其余 14 条折叠，条文原文需点「查看原文」展开。记录见 [eval/ui_llm_refine_check.json](../eval/ui_llm_refine_check.json)，截图 `deliverables/test_docs/大模型精炼_回答.png`。
 - **私有文件上传与隐私回退实测（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE=false` 时）**：把 `deliverables/test_docs/项目专用质量与验收要求_测试私有文件.docx` 上传到隐藏工作区（勾选「作为项目明确要求」），解析为 1 条片段并写入 `tenants/tenant-demo/parsed/` 与 manifest；提问「本项目工期是多少天？」返回 uploaded 文件引用，`gate=answer`、`fallback=privacy_blocked_external_llm`，无 `schema_errors/check_errors`。记录见 [eval/ui_upload_check.json](../eval/ui_upload_check.json)。
@@ -103,16 +103,16 @@ python tools/run_c5_tenant.py
 
 | 日志 | 内容 | 退出码 |
 |---|---|---|
-| [eval/acceptance_v3/01_unittest.log](../eval/acceptance_v3/01_unittest.log) | 283 tests OK | 0 |
-| [eval/acceptance_v3/02_run_baseline.log](../eval/acceptance_v3/02_run_baseline.log) | hit@8 14/14 | 0 |
-| [eval/acceptance_v3/03_run_s2.log](../eval/acceptance_v3/03_run_s2.log) | schema 22/22、L1 22/22、required_facts 14/14 | 0 |
-| [eval/acceptance_v3/04_run_b25.log](../eval/acceptance_v3/04_run_b25.log) | gate 10/10、hit@8 10/10、required_facts 10/10 | 0 |
-| [eval/acceptance_v3/05_run_c5.log](../eval/acceptance_v3/05_run_c5.log) | C5 pass 10/10 | 0 |
-| [eval/acceptance_v3/06_run_c5_tenant.log](../eval/acceptance_v3/06_run_c5_tenant.log) | C5-tenant 14/14 | 0 |
+| [eval/acceptance/01_unittest.log](../eval/acceptance/01_unittest.log) | 283 tests OK | 0 |
+| [eval/acceptance/02_run_baseline.log](../eval/acceptance/02_run_baseline.log) | hit@8 14/14 | 0 |
+| [eval/acceptance/03_run_s2.log](../eval/acceptance/03_run_s2.log) | schema 22/22、L1 22/22、required_facts 14/14 | 0 |
+| [eval/acceptance/04_run_b25.log](../eval/acceptance/04_run_b25.log) | gate 10/10、hit@8 10/10、required_facts 10/10 | 0 |
+| [eval/acceptance/05_run_c5.log](../eval/acceptance/05_run_c5.log) | C5 pass 10/10 | 0 |
+| [eval/acceptance/06_run_c5_tenant.log](../eval/acceptance/06_run_c5_tenant.log) | C5-tenant 14/14 | 0 |
 
 ## 6. 口径与边界提示
 
 - 测试结果只代表当前评估集与固定数据；不得对外宣称“语义正确率 100%”。
 - C5 10/10 为独立规则层结果，不等于新冲突 UI 覆盖 C5；C5-tenant 覆盖两库合并与隔离 14 条 synthetic 用例。
 - 平台 576 chunk / 538 索引、人工标注 5 条 requirement + 1 条 obligation；未标注事项不硬判。
-- 已知数据缺口（V2-22、B-1、B-24、V2-19、V2-20、B-10/B-18）与范围限制见 [docs/limitations.md](limitations.md)；来源与核验范围见 [docs/sources_and_verification.md](sources_and_verification.md)。
+- 已知数据缺口（数值型强制基线、GB55032 官方核验、GF 逐条核对、合同/招标冲突人工标记、平台标注覆盖、检索排序/展示限制）与范围限制见 [docs/limitations.md](limitations.md)；来源与核验范围见 [docs/sources_and_verification.md](sources_and_verification.md)。

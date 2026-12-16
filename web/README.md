@@ -83,7 +83,7 @@ python web/server.py --port 8765 --open
 
 ## 已知边界
 
-- 平台 576 chunk / 538 索引；平台人工标注 5 条 requirement + 1 条 obligation；数值型强制基线缺失（V2-22）、GB 55032 68 条未逐条官方核验（B-1）、GF-2017-0201 约 402/415 条未逐条比对（B-24）、合同/招标冲突人工标记（V2-19）、标注覆盖 5 条（V2-20）等已知缺口见 [docs/limitations.md](../docs/limitations.md)。
+- 平台 576 chunk / 538 索引；平台人工标注 5 条 requirement + 1 条 obligation；数值型强制基线缺失、GB 55032 68 条未逐条官方核验、GF-2017-0201 约 402/415 条未逐条比对、合同/招标冲突人工标记、标注覆盖 5 条等已知缺口见 [docs/limitations.md](../docs/limitations.md)。
 - UI 为单工作区问答页：支持上传基础文本文件（PDF/DOCX/TXT/MD）到隐藏工作区，前端不展示资料域/租户选择器；不提供标注编辑器、不展示决策日志页面；补充标注与日志查看使用现有 CLI 与本地文件。
 - 上传文件默认为未标注参考资料（advisory）；勾选「作为项目明确要求」才写当前租户 manifest 并参与明确要求裁决；扫描件 PDF 不做 OCR。
 - 完整冲突门控（`gate=conflict` / `options[]` / 客户选择 / 决策日志）覆盖租户双库路径；平台基准库路径保留原阈值与覆盖率门控。

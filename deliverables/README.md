@@ -18,9 +18,6 @@
 - `test_docs/公开招标文件_HXJC2025GG056_全文提取.txt`：PDF 自动提取全文
 - `test_docs/README.md`：来源、SHA-256、测试资料域 `public-tender`、上传演示与建议测试问题
 - `test_docs/项目专用质量与验收要求_测试私有文件.docx`：上传演示用私有测试文件
-- `test_docs/上传演示_上传完成.png`、`test_docs/上传演示_回答.png`：上传演示截图
-- `test_docs/单工作区_来源标注.png`：单工作区双库检索与「标准库 / 你提供的文件」来源标签
-- `test_docs/无提示_封面.png`、`test_docs/无提示_回答.png`：移除隐私提示后的界面
 - `test_docs/大模型精炼_回答.png`：上传文件问答由 LLM 精炼后的回答页
 
 说明：

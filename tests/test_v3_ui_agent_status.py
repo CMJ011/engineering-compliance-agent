@@ -196,9 +196,9 @@ class TestBootstrapAgentStatus(unittest.TestCase):
         self.assertIn(a["provider"], ("", "local", "external"))
         self.assertIsInstance(a["external_allowed_for_private"], bool)
         self.assertIsInstance(a["use_llm_env"], bool)
-        # UI 测试数来自 V3 验收日志（真实数据），不再读 V2 的 236
-        v3_log = ROOT / "eval" / "acceptance_v3" / "01_unittest.log"
-        self.assertTrue(v3_log.exists(), "eval/acceptance_v3/01_unittest.log 缺失")
+        # UI 测试数来自验收日志（真实数据）
+        v3_log = ROOT / "eval" / "acceptance" / "01_unittest.log"
+        self.assertTrue(v3_log.exists(), "eval/acceptance/01_unittest.log 缺失")
         m = re.search(r"Ran\s+(\d+)\s+tests", v3_log.read_text(encoding="utf-8"))
         self.assertIsNotNone(m)
         self.assertEqual(b["stats"]["tests"], int(m.group(1)))

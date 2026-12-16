@@ -1,6 +1,5 @@
-# 当前架构
+# 系统架构
 
-> 当前版本：3.1　｜　当前日期：2026-12-15
 > 单 Agent（LLM 主链路）：**LLM Planner → 确定性工具 → LLM Synthesizer → Verifier → answer**；不做多 Agent。
 > 核心边界：LLM 只负责规划、抽取与语言组织；强制底线、甲方要求优先级、可采性、冲突并列、引用与数字校验全部由确定性规则完成。
 
@@ -225,7 +224,7 @@
 ## 9. Web 后端与前端状态
 
 - 服务：`web/server.py` 使用 Python 标准库 `ThreadingHTTPServer`（`SingleBindHTTPServer`：`allow_reuse_address=False` + Windows `SO_EXCLUSIVEADDRUSE`）；同端口第二个实例报 `PORT_IN_USE` 并退出码 2，不结束其他进程。
-- `/api/bootstrap` 返回 `app.agent`：`enabled / llm_configured / model / local_model / provider / external_allowed_for_private / use_llm_env`，并兼容保留 `app.privacy` 字段；`app.tests` 与 `stats.tests` 读取最新 `eval/acceptance_v3/*unittest*.log` 的 `Ran N tests`（当前 283）。
+- `/api/bootstrap` 返回 `app.agent`：`enabled / llm_configured / model / local_model / provider / external_allowed_for_private / use_llm_env`，并兼容保留 `app.privacy` 字段；`app.tests` 与 `stats.tests` 读取最新 `eval/acceptance/*unittest*.log` 的 `Ran N tests`（当前 283）。
 - 前端 `web/static/app.js` 读取真实字段显示：
   - assistant 消息 meta：`LLM · <model> · <roles>` 或 `规则回退 · <fallback>`；
   - 侧栏：Agent ON/OFF、LLM 配置/模型（未配置显示“未配置”）、资料域与隐私限制；

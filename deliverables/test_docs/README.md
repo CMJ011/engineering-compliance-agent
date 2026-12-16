@@ -49,5 +49,5 @@
 - 上传结果：1 条片段，已勾选「作为项目明确要求」，写入 `tenants/tenant-demo/parsed/` 与 `client_requirements.json`
 - 默认阻断配置下实测：`gate=answer`，引用 uploaded 文件 `UPLOAD-D9EB9228E4#001`，`fallback=privacy_blocked_external_llm`，`schema_errors=[]`、`check_errors=[]`（记录见 `eval/ui_upload_check.json`）
 - 本机显式开启外部 LLM 后实测：`llm_used=true`、`answer_llm_used=true`、`model=deepseek-flash`、`llm_roles=["planner","synthesizer"]`，回答为一句结论（120 天），引用 16 条中默认展示 2 条主依据，其余 14 条折叠（记录见 `eval/ui_llm_refine_check.json`）
-- 截图：`上传演示_上传完成.png`、`上传演示_回答.png`、`大模型精炼_回答.png`、`无提示_封面.png`、`无提示_回答.png`
+- 截图：`大模型精炼_回答.png`
 - 说明：公开招标文件 PDF 与自动提取全文为第三方原始资料，留在本地 `deliverables/test_docs/`，按 `.gitignore` 不上传 GitHub（README 保留来源 URL、SHA-256 与测试说明）。

@@ -172,5 +172,5 @@
 <g transform="translate(1216.0,878.0) scale(0.500)" fill="none" stroke="#2C5FA8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h5a3 3 0 013 3v6a3 3 0 003 3"/></g>
 <text x="1238.0" y="888.0" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Segoe UI', sans-serif" font-size="9.8" font-weight="600" fill="#293447" text-anchor="start">实线 = 主链路 · 虚线 = 分支 / 回退</text>
 <rect x="48" y="910" width="1576" height="26" rx="8" fill="#FBF7EF" stroke="#EADDC8" stroke-width="0.9"/>
-<text x="836.0" y="927.0" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Segoe UI', sans-serif" font-size="9.2" font-weight="400" fill="#6A4B24" text-anchor="middle">不变量：强制底线 &gt; 甲方明确要求 &gt; 更严 · R0/R5 · P4 私有 + 外部 LLM 默认阻断 · gate=conflict 由规则并列 + 客户选择 · 引用/数字校验确定性；数字口径以当前 README / eval/acceptance_v3 为准（283 tests）</text>
+<text x="836.0" y="927.0" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Segoe UI', sans-serif" font-size="9.2" font-weight="400" fill="#6A4B24" text-anchor="middle">不变量：强制底线 &gt; 甲方明确要求 &gt; 更严 · R0/R5 · P4 私有 + 外部 LLM 默认阻断 · gate=conflict 由规则并列 + 客户选择 · 引用/数字校验确定性；数字口径以当前 README / eval/acceptance 为准（283 tests）</text>
 </svg>

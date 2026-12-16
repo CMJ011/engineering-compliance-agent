@@ -57,16 +57,14 @@ _MIME = {
 
 
 def _tests_count():
-    """从最新 V3 验收日志读取测试数（只读展示；不参与规则；不硬编码数字）。"""
-    v3_dir = ROOT / "eval" / "acceptance_v3"
+    """从最新验收日志读取测试数（只读展示；不参与规则；不硬编码数字）。"""
+    log_dir = ROOT / "eval" / "acceptance"
     candidates = []
     try:
-        candidates.extend(sorted(v3_dir.glob("*unittest*.log"),
+        candidates.extend(sorted(log_dir.glob("*unittest*.log"),
                                  key=lambda p: p.stat().st_mtime, reverse=True))
     except Exception:  # noqa: BLE001
         pass
-    # 兼容旧 V2 日志（仅在 V3 日志不存在时回退）
-    candidates.append(ROOT / "eval" / "acceptance_v2" / "01_unittest.log")
     for path in candidates:
         try:
             text = path.read_text(encoding="utf-8", errors="replace")

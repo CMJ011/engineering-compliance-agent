@@ -2,8 +2,6 @@
 
 面向施工资料员、项目技术员的工程资料合规问答助手：把规范条文与合同示范文本变成**可查、可判、可追溯**的回答，并对无法判定的冲突并列展示、交由客户选择并留痕。
 
-- 当前版本：3.1
-- 当前日期：2026-12-15
 - 测试：**283 tests OK**（干净环境同样 283 通过、0 skip）
 - 核心原则：**确定性规则负责判定，LLM 只负责规划、抽取与语言组织**；强制底线、甲方要求优先级、可采性、引用与数字校验由规则完成。
 
@@ -26,9 +24,9 @@
 
 ---
 
-## 当前能力
+## 核心能力
 
-| 能力 | 当前实现 |
+| 能力 | 实现 |
 |---|---|
 | 条文级检索 | 中文 2-gram BM25；元数据双路检索；问题域路由（标准/合同）；阈值 8.0 + coverage 0.30 门控 |
 | 短回答 | 一句结论 + 1~2 条主依据 + “其余依据见依据栏”；完整依据保留在 `clauses/citations`，支持 `primary_citations / supporting_citations / answer_full` |
@@ -66,8 +64,8 @@
 - 规则与门控：`src/generate/pipeline.py`、`src/v2/`、`src/adjudicate/`、`src/generate/schema.py`。
 - 隐私：`src/generate/privacy.py::llm_privacy_decision` 为唯一判定入口。
 - 详细设计：[docs/architecture.md](docs/architecture.md)。
-- 架构图：[docs/architecture_v3_agent.png](docs/architecture_v3_agent.png)（可编辑源 [SVG](docs/architecture_v3_agent.svg)，模块/字段/数字口径说明 [notes](docs/architecture_v3_agent_notes.md)）。
-- 流程链路图：[docs/architecture_v3_agent_flow.png](docs/architecture_v3_agent_flow.png)（可编辑源 [SVG](docs/architecture_v3_agent_flow.svg)，步骤/分支/回退说明 [notes](docs/architecture_v3_agent_flow_notes.md)）。
+- 架构图：[docs/architecture_agent.png](docs/architecture_agent.png)（可编辑源 [SVG](docs/architecture_agent.svg)，模块/字段/数字口径说明 [notes](docs/architecture_agent_notes.md)）。
+- 流程链路图：[docs/architecture_agent_flow.png](docs/architecture_agent_flow.png)（可编辑源 [SVG](docs/architecture_agent_flow.svg)，步骤/分支/回退说明 [notes](docs/architecture_agent_flow_notes.md)）。
 
 ---
 
@@ -89,7 +87,7 @@
 | `AGENT_ENABLED` | `true` | 是否启用单 Agent 的 LLM 主链路（Planner/Synthesizer）；`false` 时测试/离线直接回退确定性 Pipeline |
 | `LLM_BASE_URL` | — | OpenAI-compatible 接口地址，如 `https://api.deepseek.com` 或本地 `http://localhost:11434/v1` |
 | `LLM_API_KEY` | — | 远端模型必填；本地模型可留空；不写入日志/报告 |
-| `LLM_MODEL` | — | 当前使用 `deepseek-flash`（备选 `deepseek-v4-pro`）或本地模型名 |
+| `LLM_MODEL` | — | 示例使用 `deepseek-flash`（备选 `deepseek-v4-pro`）或本地模型名 |
 | `USE_LLM` | `false` | 仅控制 `Pipeline._try_llm` 语言层改写与 `requirement_check` 的 LLM 抽取入口；**不控制 Agent** |
 | `ALLOW_EXTERNAL_LLM_FOR_PRIVATE` | `false` | 私有租户是否显式允许外部 LLM；`false` 时私有内容默认不外发（本地模型不受限）。本机演示可在 `.env` 显式设为 `true`，让上传文件问答由 DeepSeek 精炼答案（只发送用户问题 + 1~2 条主依据原文；真实合同慎用） |
 
@@ -136,7 +134,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 
 - 平台-only 路径：平台检索、门控与短回答；平台问题与合同问题按域路由。
 - 租户路径：两库同时检索（不设私有优先）→ 适用性 → 可采性 → 版本/重复 → 甲方明确要求 → 严格度 → 缺口互补 → 拒答；需要客户选择时返回 `gate=conflict`。
-- 演示租户 `demo-acme` 位于 `tenants/demo-acme/`（`gitignored`，本地 synthetic 数据）；可用 `python tools/demo_v2.py` 重建；用于既有评估与 Agent live smoke。
+- 演示租户 `demo-acme` 位于 `tenants/demo-acme/`（`gitignored`，本地 synthetic 数据）；可用 `python tools/demo_v2.py` 重建；用于评估与 Agent smoke。
 - Web UI 使用后端隐藏的单一工作区租户（`bootstrap.workspace_tenant`，优先 `tenant-demo`）；前端不展示资料域/租户选择器；每次提问自动同时检索平台标准库 + 该工作区用户上传文件，引用标注出处。
 - 租户管理 CLI：`python tools/tenant_admin.py list|create|delete|paths|mark|contract`。
 
@@ -173,7 +171,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
   - `POST /api/choice`：`{tenant_id, decision_id, option_id, chosen_by, reason}` → 客户选择后的确定性结论
   - `POST /api/upload`：`{tenant_id, filename, content_base64, mark_requirement}` → 本机私有资料上传到当前私有租户（PDF/DOCX/TXT/MD，≤8 MB；不写入平台库）
   - `GET /api/decisions`、`GET /api/decision`：决策日志查询与回放
-- 真实字段显示：当前为单工作区纯白问答封面（侧栏私有资料上传 + 状态、居中标题/大圆角输入框、对话区；不展示资料域/租户选择）；左侧 `#agentStatus` 读取 `app.agent`（Agent 开关、LLM 模型/配置）；每条回答 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；引用依据卡片分别标注「标准库」与「你提供的文件」；折叠区“查看步骤”仅展示 `tool_trace`。界面不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明；隐私阻断策略仍由后端强制执行。同一会话内上传文件保存在后端隐藏工作区、问答保存在 sessionStorage，切换/刷新不丢；前端不展示数据库统计、条文库内容、工作台/要求判断/决策日志页面。
+- 界面：单工作区纯白问答封面（侧栏私有资料上传 + 状态、居中标题/大圆角输入框、对话区；不展示资料域/租户选择）；左侧 `#agentStatus` 读取 `app.agent`（Agent 开关、LLM 模型/配置）；每条回答 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；引用依据卡片分别标注「标准库」与「你提供的文件」；折叠区“查看步骤”仅展示 `tool_trace`。界面不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明；隐私阻断策略仍由后端强制执行。同一会话内上传文件保存在后端隐藏工作区、问答保存在 sessionStorage，切换/刷新不丢；前端不展示数据库统计、条文库内容、工作台/要求判断/决策日志页面。
 - 说明详见 [web/README.md](web/README.md)。
 
 ---
@@ -198,7 +196,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 
 ## 评估摘要
 
-| 项目 | 当前结果 |
+| 项目 | 结果 |
 |---|---|
 | 全量测试 | **283 tests OK**（干净环境无 `tenants/demo-acme`：283 通过、0 skip；带 demo 租户：283 通过） |
 | S-2 标准 22 条 | gate 22/22；schema 22/22；引用越界/数值编造 0；L1 形式 22/22；引用集合 14/14；required_facts **14/14**（主回答+完整依据），仅看 `answer` 为 **11/14** |
@@ -206,8 +204,8 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 | 检索基线 | 索引 538；hit@8 14/14 = 100%；首条 9/14 |
 | C5 冲突规则层 | 10/10（独立规则层测试，不等同于新冲突 UI 覆盖） |
 | C5-tenant 两库合并 | 14/14 |
-| Agent live smoke | 平台 `deepseek-flash`：planner + synthesizer，均 0 回退；`demo-acme` 全部 `fallback=privacy_blocked_external_llm`、外部调用 0 次 |
-| 42 条基线 | S-2 22 + B-25 10 + C5 10 = 42 条，不退化 |
+| Agent live smoke | 平台 `deepseek-flash`：planner + synthesizer，均 0 回退；默认阻断配置下 `demo-acme` 为 `fallback=privacy_blocked_external_llm`、外部调用 0 次 |
+| 42 条基线 | S-2 22 + B-25 10 + C5 10 = 42 条，全部通过 |
 
 `required_facts` 口径说明：短回答只把 1~2 条主依据放进 `answer`，其余事实位于 `clauses/citations`；S-2 仅看 `answer` 为 11/14（C1-05、C2-01、C3-05 的部分事实在辅助依据），按“主回答 + 完整依据（`clauses` 原文）”为 14/14，事实均保留、未弱化断言。详见 [docs/acceptance.md](docs/acceptance.md)。
 
@@ -215,12 +213,12 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 
 ## 已知边界
 
-- 平台数值型强制基线尚未逐项标注（**V2-22**）：数值型要求常返回 `no_mandatory_baseline`；不编造数值。
-- GB 55032-2022 68 条正文来自第三方建标库 HTML，未逐条官方核验（**B-1**）。
-- GF-2017-0201 约 **402/415** 条未逐条与官方发布版比对（**B-24**，13 条 SAMR 抽样一致）。
-- 合同/招标冲突目前由人工 manifest 标记（**V2-19**），不做自动检测。
-- 平台人工标注覆盖仅 **5 条**（**V2-20**），其余 571 条 `requirement_key/strictness=null`。
-- 部分标准题 top1 非期望；多条文完整依据上限 8 条，短回答只引主依据（**B-10 / B-18**）。
+- 平台数值型强制基线尚未逐项标注：数值型要求常返回 `no_mandatory_baseline`；不编造数值。
+- GB 55032-2022 68 条正文来自第三方建标库 HTML，未逐条官方核验。
+- GF-2017-0201 约 **402/415** 条未逐条与官方发布版比对（13 条 SAMR 抽样一致）。
+- 合同/招标冲突目前由人工 manifest 标记，不做自动检测。
+- 平台人工标注覆盖仅 **5 条**，其余 571 条 `requirement_key/strictness=null`。
+- 部分标准题 top1 非期望；多条文完整依据上限 8 条，短回答只引主依据。
 - 单 Agent、无多 Agent；Planner 采用严格 JSON action 协议，不使用 OpenAI function calling。
 - 输入支持文本层 PDF/docx/txt/JSONL 与前端私有资料上传（PDF/DOCX/TXT/MD，基础文本提取），不做扫描件 OCR；无账号/多租户 SaaS；上传文件默认作为参考资料，勾选“作为项目明确要求”才写入当前租户 manifest。
 - 平台-only 路径采用既有阈值与 coverage 门控；租户路径通过双库合并判定，同一问题两条路径可能一答一拒（当前路径行为，不是放宽阈值）。
@@ -231,11 +229,11 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 
 ## 文档入口
 
-- [docs/architecture.md](docs/architecture.md)：当前单 Agent 架构、工具、数据与边界
-- [docs/architecture_v3_agent.png](docs/architecture_v3_agent.png)：单 Agent 架构总览图（PNG，3344×1882 高清；[SVG 源文件](docs/architecture_v3_agent.svg)；[图注与模块映射](docs/architecture_v3_agent_notes.md)）
-- [docs/architecture_v3_agent_flow.png](docs/architecture_v3_agent_flow.png)：单 Agent 流程链路图（PNG，3344×1882 高清；[SVG 源文件](docs/architecture_v3_agent_flow.svg)；[步骤/分支说明](docs/architecture_v3_agent_flow_notes.md)）
-- [docs/acceptance.md](docs/acceptance.md)：当前验收结果、测试、基线、live smoke 与口径说明
-- [docs/limitations.md](docs/limitations.md)：当前已知数据缺口、范围限制与不宣称的能力
+- [docs/architecture.md](docs/architecture.md)：单 Agent 架构、工具、数据与边界
+- [docs/architecture_agent.png](docs/architecture_agent.png)：单 Agent 架构总览图（PNG，3344×1882 高清；[SVG 源文件](docs/architecture_agent.svg)；[图注与模块映射](docs/architecture_agent_notes.md)）
+- [docs/architecture_agent_flow.png](docs/architecture_agent_flow.png)：单 Agent 流程链路图（PNG，3344×1882 高清；[SVG 源文件](docs/architecture_agent_flow.svg)；[步骤/分支说明](docs/architecture_agent_flow_notes.md)）
+- [docs/acceptance.md](docs/acceptance.md)：验收结果、测试、基线、live smoke 与口径说明
+- [docs/limitations.md](docs/limitations.md)：已知数据缺口、范围限制与不宣称的能力
 - [docs/sources_and_verification.md](docs/sources_and_verification.md)：语料来源与文本核验范围
 - [web/README.md](web/README.md)：本地 Web UI 启动、接口、隐私与边界
 - [data/raw/SOURCE.md](data/raw/SOURCE.md)：语料来源登记与元数据

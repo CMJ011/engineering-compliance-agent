@@ -1,11 +1,11 @@
-# 工程资料合规问答单 Agent 流程链路图（V3.1）— 说明与核对
+# 工程资料合规问答单 Agent 流程链路图 — 说明与核对
 
-- 图源（可编辑矢量）：[`docs/architecture_v3_agent_flow.svg`](architecture_v3_agent_flow.svg)
-- 高清导出：[`docs/architecture_v3_agent_flow.png`](architecture_v3_agent_flow.png)
+- 图源（可编辑矢量）：[`docs/architecture_agent_flow.svg`](architecture_agent_flow.svg)
+- 高清导出：[`docs/architecture_agent_flow.png`](architecture_agent_flow.png)
   - 逻辑画布：**1672 × 941**（16:9 横版）
   - 导出尺寸：**3344 × 1882**（1672×941 的 2× 高清渲染）
-- 口径：版本 3.1，日期 2026-12-15，**283 tests**；平台 576 chunk / 538 条进索引
-- 读取依据：当前 `README.md`、`docs/architecture.md`、`docs/acceptance.md`、`docs/limitations.md`、`web/README.md`、`web/server.py`、`src/agent/agent.py`、`src/generate/pipeline.py`、`src/v2/requirement_check.py`、`src/v2/merge.py`、`src/v2/decisions.py`、`eval/agent_smoke_results.json`、`eval/agent_smoke_demo_acme.json`、`eval/agent_smoke_report.md`、`eval/acceptance_v3/`。
+- 数字口径：**283 tests**；平台 576 chunk / 538 条进索引
+- 依据：`README.md`、`docs/architecture.md`、`docs/acceptance.md`、`docs/limitations.md`、`web/README.md`、`web/server.py`、`src/agent/agent.py`、`src/generate/pipeline.py`、`src/v2/requirement_check.py`、`src/v2/merge.py`、`src/v2/decisions.py`、`eval/agent_smoke_results.json`、`eval/agent_smoke_demo_acme.json`、`eval/agent_smoke_report.md`、`eval/acceptance/`。
 
 ---
 
@@ -64,9 +64,9 @@ preflight → LLM Planner（严格 JSON action）→ 确定性工具 → LLM Syn
 
 | 图中步骤 / 分支 | 代码与文件 | 真实行为 |
 |---|---|---|
-| STEP 01 `preflight` | `src/agent/agent.py::Agent._preflight`、`_deterministic`、`src/generate/privacy.py::llm_privacy_decision` | 检查 `AGENT_ENABLED`（默认 true）、LLM 配置（无 key → `not_configured`）、隐私判定（私有 + 外部 LLM 默认阻断 → `privacy_blocked_external_llm`）；关闭时 `agent_disabled`；任一阻断走确定性路径并记录 `fallback`。`USE_LLM` 默认 false，仅兼容旧 Pipeline 语言层/抽取入口。 |
+| STEP 01 `preflight` | `src/agent/agent.py::Agent._preflight`、`_deterministic`、`src/generate/privacy.py::llm_privacy_decision` | 检查 `AGENT_ENABLED`（默认 true）、LLM 配置（无 key → `not_configured`）、隐私判定（私有 + 外部 LLM 默认阻断 → `privacy_blocked_external_llm`）；关闭时 `agent_disabled`；任一阻断走确定性路径并记录 `fallback`。`USE_LLM` 默认 false，仅控制确定性 Pipeline 语言层/抽取入口。 |
 | STEP 02 `LLM Planner` | `Agent.run`、`_chat(PLANNER_SYS, ...)`、`_parse_json_obj`、`_validate_plan`、`_heuristic_plan`、`PLANNER_ACTIONS` | 调用 LLM 输出严格 JSON object；校验 `action ∈ {search_knowledge, check_requirement, get_conflict_options, clarify}`、`intent / sub_queries / requirement_fields`，`MAX_SUB_QUERIES=3`；合法 JSON 记录 `roles=["planner"]` 并按 action 路由；非法 JSON 记录 `fallback` 后使用 `_heuristic_plan` 确定性规划并继续；调用错误/隐私阻断直接确定性回退。`action=clarify` 直接返回 `_clarify_output` 澄清请求。 |
-| STEP 03 确定性工具 | `Agent._tool_search` / `_tool_requirement` / `_tool_conflict`、`Pipeline.run(..., allow_requirement_route=False)`、`Pipeline._run_requirement_check`、`src/v2/search.py`、`src/v2/merge.py`、`src/v2/requirement_check.py`、`src/v2/decisions.py` | 按 Planner action 执行：`search_knowledge` 复用 BM25 + 元数据 + 域路由 + V2 `search_libraries` / `merge_candidates`，平台路径保留 `THRESHOLD=8.0 / COVERAGE_MIN=0.30 / MULTI_RATIO=0.7 / MULTI_CAP=8`；`check_requirement` 规则优先，Planner 抽取字段仅作为规则解析失败的 `extractor_override`，输出 `executable=true/false/null`、合同四态、定性组件；`get_conflict_options` 由 merge 的 `conflict_required` 进入 gate=conflict，生成 `options[]` 与决策日志；`apply_choice / resolve_decision` 只在客户选择分支使用。 |
+| STEP 03 确定性工具 | `Agent._tool_search` / `_tool_requirement` / `_tool_conflict`、`Pipeline.run(..., allow_requirement_route=False)`、`Pipeline._run_requirement_check`、`src/v2/search.py`、`src/v2/merge.py`、`src/v2/requirement_check.py`、`src/v2/decisions.py` | 按 Planner action 执行：`search_knowledge` 复用 BM25 + 元数据 + 域路由 + `search_libraries` / `merge_candidates`，平台路径保留 `THRESHOLD=8.0 / COVERAGE_MIN=0.30 / MULTI_RATIO=0.7 / MULTI_CAP=8`；`check_requirement` 规则优先，Planner 抽取字段仅作为规则解析失败的 `extractor_override`，输出 `executable=true/false/null`、合同四态、定性组件；`get_conflict_options` 由 merge 的 `conflict_required` 进入 gate=conflict，生成 `options[]` 与决策日志；`apply_choice / resolve_decision` 只在客户选择分支使用。 |
 | 主链路箭头 → Synthesizer | `Agent.run` 中 gate 判断 | 仅当工具结果为 `gate=answer` 才进入 Synthesizer；`gate=conflict` 跳过并记录 `conflict_requires_client_choice`；其他 gate 跳过并记录 `tool_gate_<gate>`（live smoke 的 A4/A5 即 `tool_gate_fallback`）；`action=clarify` 不进入工具/Synthesizer。 |
 | STEP 04 `LLM Synthesizer` | `Agent._synthesize`、`_synth_user_prompt`、`_primary_clauses`、`MAX_ANSWER_CHARS=500` | 只把主依据观测、规则结论、规则短回答参考交给 LLM；要求先结论、1~2 主依据、其余写“其余依据见依据栏”；`answer` 不超过 500 字；隐私阻断/LLM 错误直接返回规则结果并记录 `fallback`；成功候选进入 Verifier，通过后才标记 `answer_llm_used=True` 并把 `synthesizer` 加入 `llm_roles`。 |
 | STEP 05 `Verifier` | `Agent._verify_candidate`、`src/generate/schema.py::validate_output` / `verify_citations` / `check_value_fabricated` | 校验 `gate` 不变、工具字段（`clauses/citations/primary_citations/supporting_citations/options/decision_id/requirement_check`）未被修改、非空、≤500 字；schema、引用三校验（存在/集合内/原文支持性）、数值来源、条文号/标准号/日期白名单、requirement 结论一致、主依据引用与“依据栏”提示；失败重试 1 次（attempt 1→2），仍失败用首个错误码记录 `fallback` 并回退规则短回答。 |
@@ -94,7 +94,7 @@ preflight → LLM Planner（严格 JSON action）→ 确定性工具 → LLM Syn
 - 人工标注 5 条 requirement + 1 条 obligation。
 - 283 tests（干净环境 0 skip）；42 条基线 = S-2 22 + B-25 10 + C5 10；C5-tenant 14/14。
 - `required_facts`：主回答 + 完整依据 14/14；仅看 `answer` 11/14（C1-05 / C2-01 / C3-05 部分事实位于辅助依据）；B-25 两种口径均 10/10。
-- 完整口径说明见 `docs/acceptance.md`；数据缺口见 `docs/limitations.md`（V2-22、B-1、B-24、V2-19、V2-20、B-10/B-18）。
+- 完整口径说明见 `docs/acceptance.md`；数据缺口与范围限制见 `docs/limitations.md`。
 
 ---
 
@@ -116,8 +116,8 @@ preflight → LLM Planner（严格 JSON action）→ 确定性工具 → LLM Syn
 "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" \
   --headless=new --disable-gpu --hide-scrollbars --no-first-run \
   --window-size=1672,941 --force-device-scale-factor=2 \
-  --screenshot="F:/engineering-compliance-agent/docs/architecture_v3_agent_flow.png" \
-  "file:///F:/engineering-compliance-agent/docs/architecture_v3_agent_flow.svg"
+  --screenshot="F:/engineering-compliance-agent/docs/architecture_agent_flow.png" \
+  "file:///F:/engineering-compliance-agent/docs/architecture_agent_flow.svg"
 ```
 
 - 逻辑视口 1672×941；输出 PNG 3344×1882（2× 高清）。

@@ -1,6 +1,6 @@
 # 来源与文本核验范围
 
-> 当前日期：2026-12-15　｜　标准状态核验日期：2026-12-14
+> 核验日期：2026-12-14
 > 语料来源登记与元数据见 [data/raw/SOURCE.md](../data/raw/SOURCE.md)；本文汇总当前来源、效力状态与核验范围。
 
 ## 1. 来源总表
@@ -8,8 +8,8 @@
 | 文档 | 版本 / 实施日 | 性质 / 状态 | 来源渠道 | chunk / 索引 | 核验状态（当前） |
 |---|---|---|---|---|---|
 | 《建筑工程施工质量验收统一标准》GB 50300-2013 | 2013 / 2014-06-01 实施 | 国家标准；现全部为推荐性条文；原 5.0.8、6.0.6 强制性自 2023-03-01 废止（住建部公告 2022 年第 117 号） | 上海市住房和城乡建设管理委员会公开 PDF（文字层 OCR 产物） | 92 chunk（正文 52 / 说明 35 / 附录 4 / 公告 1）；正文与附录进入索引 | `verification_status=verified`、`official_verified=false`、`verification_scope=official_pdf_ocr_fixed_self_check`；表 3.0.9 已对照 PDF 第 12 页核对 8 行并标 `verified=true` |
-| 《建筑与市政工程施工质量控制通用规范》GB 55032-2022 | 2022 / 2023-03-01 实施 | 强制性工程建设规范（全文强制）；公告 2022 年第 117 号 | 官方 PDF 为图片版（无文字层）；正文来自建标库章节 HTML（第三方） | 69 chunk（正文 68 / 公告 1）；正文进入索引 | `verification_status=unverified`、`official_verified=false`、`verification_scope=third_party_html_jianbiaoku`；公告 117 号文本与住建部公告页逐字一致；68 条正文未逐条官方核验（B-1） |
-| 《建设工程施工合同（示范文本）》GF-2017-0201 | 2017 / 2017-10-01 起执行；替代 GF-2013-0201 | 示范文本（非强制使用）；`binding_status=template`、`not_automatically_binding=true`；`authority_level=model_contract` | 国家发展改革委官网 Word 97-2003（`.doc`）；市场监管总局合同示范文本库 DOCX（抽样核对用） | 415 chunk（协议书 13 / 通用 286 / 专用 115 / 说明 1）；专用↔通用同编号配对 114 条；专用条款缺第 19 章（原文如此） | 13 条经 SAMR 官方发布版抽样核对一致：`verified`、`official_verified=true`、`verification_scope=samr_official_sample_check`；其余约 402 条 `unverified`、`official_verified=false`、`verification_scope=none`（B-24） |
+| 《建筑与市政工程施工质量控制通用规范》GB 55032-2022 | 2022 / 2023-03-01 实施 | 强制性工程建设规范（全文强制）；公告 2022 年第 117 号 | 官方 PDF 为图片版（无文字层）；正文来自建标库章节 HTML（第三方） | 69 chunk（正文 68 / 公告 1）；正文进入索引 | `verification_status=unverified`、`official_verified=false`、`verification_scope=third_party_html_jianbiaoku`；公告 117 号文本与住建部公告页逐字一致；68 条正文未逐条官方核验 |
+| 《建设工程施工合同（示范文本）》GF-2017-0201 | 2017 / 2017-10-01 起执行；替代 GF-2013-0201 | 示范文本（非强制使用）；`binding_status=template`、`not_automatically_binding=true`；`authority_level=model_contract` | 国家发展改革委官网 Word 97-2003（`.doc`）；市场监管总局合同示范文本库 DOCX（抽样核对用） | 415 chunk（协议书 13 / 通用 286 / 专用 115 / 说明 1）；专用↔通用同编号配对 114 条；专用条款缺第 19 章（原文如此） | 13 条经 SAMR 官方发布版抽样核对一致：`verified`、`official_verified=true`、`verification_scope=samr_official_sample_check`；其余约 402 条 `unverified`、`official_verified=false`、`verification_scope=none` |
 
 > 版权与合规：标准/合同全文受版权保护；原文仅本地保存用于学习与个人项目，`data/raw/` 与 `data/parsed/*.raw.txt`、`*.chapters.json` 不随仓库分发（`.gitignore`）；仓库保留条文 JSONL 索引与来源登记。
 
@@ -31,13 +31,13 @@
 ### GB 55032-2022
 
 - 官方 PDF 为图片版（仅水印，无文字层），正文文本来自建标库第三方章节 HTML；解析时已归一化条号，标点保持原样（可能与官方文本存在标点差异）。
-- 公告 117 号文本与住建部公告页逐字一致；正文 68 条未逐条官方核验（已知缺口 B-1）；附录表体未纳入 HTML 文本。
+- 公告 117 号文本与住建部公告页逐字一致；正文 68 条未逐条官方核验；附录表体未纳入 HTML 文本。
 - 该文档的 `unverified` 状态仅作质量警告，平台强制底线仍可用；任何场景均不得表述为“GB 55032-2022 全文已官方核验”。
 
 ### GF-2017-0201
 
 - 采用发改委官网 `.doc` 为底本，用 `tools/doc_text.py`（olefile piece table）提取，不依赖 Office；空白专用条款与填空方框已清洗。
-- 用市场监管总局合同示范文本库 DOCX 对 13 条抽样核对（C5 与 B-25 使用面）全部一致；其余约 402 条未逐条比对（已知缺口 B-24）。
+- 用市场监管总局合同示范文本库 DOCX 对 13 条抽样核对（C5 与 B-25 使用面）全部一致；其余约 402 条未逐条比对。
 - 当前核验条目：通用 1.5、15.2.1、15.2.2、15.3.1、1.1.1.1、12.2.1、14.1、13.2.1、7.3.2、6.1.2、15.4.1；专用 1.5、15.2。
 
 ## 4. 检索语料统计与核验文件

@@ -1,18 +1,17 @@
-# 当前已知边界与限制
+# 已知边界与限制
 
-> 当前版本：3.1　｜　当前日期：2026-12-15
-> 本文件列出当前系统的数据缺口、范围限制与不宣称的能力；不删除或淡化任何已知限制。
+> 本文件列出系统的数据缺口、范围限制与不宣称的能力；不删除或淡化任何已知限制。
 
 ## 1. 已知数据缺口
 
-| 编号 | 当前缺口 | 影响 | 当前处理方式 |
-|---|---|---|---|
-| **V2-22** | 平台数值型强制底线基线缺失：GB 55032-2022 68 条中仅 `4.2.2` 有定性 ordinal 标注，没有数值型（min / max）强制基线 | 纯数值要求（如“最小抽样数量不低于 N 件”）常返回 `no_mandatory_baseline`（`executable=null`）；数值强制底线测试使用 synthetic 夹具 | 逐条核对原文后再补充标注；**不编造数值** |
-| **B-1** | GB 55032-2022 68 条正文来源为第三方建标库 HTML，未逐条官方核验，且存在标点混用/条号格式噪声 | 强制底线文本未逐条对照官方版；强制底线条文 `verification_status=unverified`、`official_verified=false`；仅作质量警告，仍纳入平台强制底线 | 官方版本逐条核对后再更新核验状态；对外说明“来源建标库，未官方核验” |
-| **B-24** | GF-2017-0201 约 402/415 条未逐条与官方发布版比对；13 条经 SAMR 官方发布版抽样核对一致 | 合同条文引用仅 13 条标 `official_verified=true`；其余保持 `unverified` | 逐条核对后再标 `official_verified` |
-| **V2-19** | 合同/招标冲突自动检测未实现 | `contract_conflict` / `tender_conflict` 需通过人工 manifest 标记（`tenant_admin.py mark --contract-conflict/--tender-conflict`） | 保持人工标记，不伪装为自动检测 |
-| **V2-20** | 平台人工标注覆盖仅 5 条（`requirements_v0.json`），其余 571 条 `requirement_key/strictness=null` | 未标注事项不硬判：无法比较时进入 `conflict` 或不比较，宁可不答不编造 | 按需扩展人工标注 |
-| **B-10 / B-18** | 部分标准题 top1 非期望条文；多条文完整依据上限 8 条 | 检索排序与展示体验受限；短回答只引 1~2 主依据，完整依据在依据栏 | 保留现有阈值与门控；已知限制不改判定规则 |
+| 缺口 | 影响 | 处理方式 |
+|---|---|---|
+| 平台数值型强制底线基线缺失：GB 55032-2022 68 条中仅 `4.2.2` 有定性 ordinal 标注，没有数值型（min / max）强制基线 | 纯数值要求（如“最小抽样数量不低于 N 件”）常返回 `no_mandatory_baseline`（`executable=null`）；数值强制底线测试使用 synthetic 夹具 | 逐条核对原文后再补充标注；**不编造数值** |
+| GB 55032-2022 68 条正文来源为第三方建标库 HTML，未逐条官方核验，且存在标点混用/条号格式噪声 | 强制底线文本未逐条对照官方版；强制底线条文 `verification_status=unverified`、`official_verified=false`；仅作质量警告，仍纳入平台强制底线 | 官方版本逐条核对后再更新核验状态；对外说明“来源建标库，未官方核验” |
+| GF-2017-0201 约 402/415 条未逐条与官方发布版比对；13 条经 SAMR 官方发布版抽样核对一致 | 合同条文引用仅 13 条标 `official_verified=true`；其余保持 `unverified` | 逐条核对后再标 `official_verified` |
+| 合同/招标冲突自动检测未实现 | `contract_conflict` / `tender_conflict` 需通过人工 manifest 标记（`tenant_admin.py mark --contract-conflict/--tender-conflict`） | 保持人工标记，不伪装为自动检测 |
+| 平台人工标注覆盖仅 5 条（`requirements_v0.json`），其余 571 条 `requirement_key/strictness=null` | 未标注事项不硬判：无法比较时进入 `conflict` 或不比较，宁可不答不编造 | 按需扩展人工标注 |
+| 部分标准题 top1 非期望条文；多条文完整依据上限 8 条 | 检索排序与展示体验受限；短回答只引 1~2 主依据，完整依据在依据栏 | 保留现有阈值与门控；已知限制不改判定规则 |
 
 其他数据范围事实：
 
