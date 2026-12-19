@@ -45,6 +45,9 @@
     messages: [],
     sessions: [],
     sessionId: null,
+    projects: [],
+    documents: [],
+    currentDoc: null,
     auth: { enabled: false, authenticated: false, username: '' },
     busy: false,
     uploading: false,
@@ -606,17 +609,265 @@
     } catch (e) { /* 保存失败不阻断当前对话 */ }
   }
 
+  const REVIEW_ROLES = { reference: '参考资料', requirement: '项目明确要求', contract: '本项目合同' };
+
+  function roleLabel(role) {
+    return REVIEW_ROLES[role] || '参考资料';
+  }
+
+  function renderProjects() {
+    const select = $('#projectSelect');
+    if (!select) return;
+    if (!state.projects.length) {
+      select.innerHTML = '<option value="">请新建项目</option>';
+      select.value = '';
+      return;
+    }
+    select.innerHTML = state.projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name || p.id)}</option>`).join('');
+    if (state.projects.some((p) => p.id === state.tenant)) select.value = state.tenant;
+  }
+
+  async function loadProjects() {
+    try {
+      const data = await api('/api/projects');
+      state.projects = Array.isArray(data.projects) ? data.projects : [];
+    } catch (e) {
+      state.projects = [];
+    }
+    renderProjects();
+  }
+
+  async function refreshBootstrap() {
+    const data = await api('/api/bootstrap');
+    state.bootstrap = data;
+    state.tenants = Array.isArray(data.tenants) ? data.tenants : [];
+  }
+
+  async function switchProject(projectId) {
+    if (!projectId || projectId === state.tenant) return;
+    state.tenant = projectId;
+    try { localStorage.setItem('baseline.projectId', projectId); } catch (e) { /* ignore */ }
+    state.sessionId = null;
+    state.messages = [];
+    state.pendingChoice = null;
+    try { localStorage.removeItem('baseline.sessionId'); } catch (e) { /* ignore */ }
+    renderProjects();
+    renderAgentStatus();
+    await restoreSessions();
+    await loadDocuments();
+    renderLayout();
+    renderMessages();
+  }
+
+  function openProjectModal() {
+    const modal = $('#projectModal');
+    if (!modal) return;
+    const input = $('#projectNameInput');
+    if (input) input.value = '';
+    modal.hidden = false;
+    if (input) input.focus();
+  }
+
+  function closeProjectModal() {
+    const modal = $('#projectModal');
+    if (modal) modal.hidden = true;
+  }
+
+  async function createProject() {
+    const input = $('#projectNameInput');
+    const name = (input && input.value || '').trim();
+    if (!name) {
+      toast('请填写项目名称。', 'warn');
+      if (input) input.focus();
+      return;
+    }
+    const btn = $('#projectCreateBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const data = await api('/api/projects', { method: 'POST', body: { name } });
+      closeProjectModal();
+      await refreshBootstrap();
+      await loadProjects();
+      const pid = data.project && data.project.id;
+      if (pid) {
+        state.tenant = '';
+        await switchProject(pid);
+      }
+      toast(`已创建项目：${name}`);
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function renderDocuments() {
+    const root = $('#documentList');
+    if (!root) return;
+    if (!state.documents.length) {
+      root.innerHTML = '<div class="doc-empty">暂无文档</div>';
+      return;
+    }
+    root.innerHTML = state.documents.map((doc) => {
+      const role = doc.role || 'reference';
+      return `<button class="doc-item" type="button" data-action="open-doc" data-doc-id="${esc(doc.doc_id)}" title="${esc(doc.filename)}">
+        <span class="doc-item-main">
+          <span class="doc-item-name">${esc(doc.filename || doc.doc_id)}</span>
+          <span class="doc-item-meta">${Number(doc.chunks || 0)} 条片段</span>
+        </span>
+        <span class="doc-role-tag is-${esc(role)}">${esc(roleLabel(role))}</span>
+      </button>`;
+    }).join('');
+  }
+
+  async function loadDocuments() {
+    if (!state.tenant || state.tenant === 'platform') {
+      state.documents = [];
+      renderDocuments();
+      return;
+    }
+    try {
+      const data = await api('/api/documents?tenant_id=' + encodeURIComponent(state.tenant));
+      state.documents = Array.isArray(data.documents) ? data.documents : [];
+    } catch (e) {
+      state.documents = [];
+    }
+    renderDocuments();
+  }
+
+  function closeDocModal() {
+    const modal = $('#docModal');
+    if (modal) modal.hidden = true;
+    state.currentDoc = null;
+  }
+
+  async function openDocument(docId) {
+    if (!docId || !state.tenant) return;
+    try {
+      const data = await api('/api/document?tenant_id=' + encodeURIComponent(state.tenant)
+        + '&doc_id=' + encodeURIComponent(docId));
+      const doc = data.document;
+      if (!doc) {
+        toast('文档不存在。', 'warn');
+        await loadDocuments();
+        return;
+      }
+      state.currentDoc = doc;
+      const modal = $('#docModal');
+      const title = $('#docModalTitle');
+      const meta = $('#docMeta');
+      const nameInput = $('#docNameInput');
+      const roleSelect = $('#docRoleSelect');
+      const preview = $('#docPreview');
+      if (title) title.textContent = doc.filename || doc.doc_id;
+      if (meta) meta.textContent = `文档编号 ${doc.doc_id} · ${roleLabel(doc.role)} · ${Number(doc.chunks || 0)} 条片段`;
+      if (nameInput) nameInput.value = doc.filename || '';
+      if (roleSelect) roleSelect.value = doc.role || 'reference';
+      if (preview) {
+        const clauses = Array.isArray(doc.clauses) ? doc.clauses : [];
+        preview.textContent = clauses.slice(0, 3).map((c) => c.text || '').join('\n\n').slice(0, 1600) || '暂无文本预览';
+      }
+      if (modal) modal.hidden = false;
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function saveDocumentEdit() {
+    const doc = state.currentDoc;
+    if (!doc) return;
+    const filename = ($('#docNameInput') && $('#docNameInput').value || '').trim();
+    const role = ($('#docRoleSelect') && $('#docRoleSelect').value) || 'reference';
+    if (!filename) {
+      toast('文件名不能为空。', 'warn');
+      return;
+    }
+    const btn = $('#docSaveBtn');
+    if (btn) btn.disabled = true;
+    try {
+      await api('/api/document/update', {
+        method: 'POST',
+        body: { tenant_id: state.tenant, doc_id: doc.doc_id, filename, document_role: role },
+      });
+      toast('已保存文档修改。');
+      closeDocModal();
+      await loadDocuments();
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function replaceDocumentFile(file) {
+    const doc = state.currentDoc;
+    if (!doc || !file) return;
+    if (!/\.(pdf|docx|txt|md)$/i.test(file.name || '')) {
+      toast('仅支持 PDF / DOCX / TXT / MD 文件。', 'warn');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast('文件过大（上限 8 MB）。', 'warn');
+      return;
+    }
+    const role = ($('#docRoleSelect') && $('#docRoleSelect').value) || doc.role || 'reference';
+    try {
+      const b64 = await fileToBase64(file);
+      await api('/api/document/replace', {
+        method: 'POST',
+        body: {
+          tenant_id: state.tenant, doc_id: doc.doc_id,
+          filename: file.name, content_base64: b64, document_role: role,
+        },
+      });
+      toast('文件已替换，索引已刷新。');
+      closeDocModal();
+      await loadDocuments();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function deleteCurrentDocument() {
+    const doc = state.currentDoc;
+    if (!doc) return;
+    if (!window.confirm(`确定删除《${doc.filename || doc.doc_id}》？删除后新问题不会再检索到它。`)) return;
+    try {
+      await api('/api/document/delete', {
+        method: 'POST',
+        body: { tenant_id: state.tenant, doc_id: doc.doc_id },
+      });
+      toast('文档已删除。');
+      closeDocModal();
+      await loadDocuments();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
   async function startApp() {
     const data = await api('/api/bootstrap');
     state.bootstrap = data;
     state.tenants = Array.isArray(data.tenants) ? data.tenants : [];
-    state.tenant = data.workspace_tenant || data.default_tenant
-      || (state.tenants.find((t) => !t.is_platform) || {}).id
-      || (state.tenants[0] && state.tenants[0].id) || 'platform';
+    await loadProjects();
+    const projectIds = state.projects.map((p) => p.id);
+    let savedProject = '';
+    try { savedProject = localStorage.getItem('baseline.projectId') || ''; } catch (e) { /* ignore */ }
+    if (projectIds.length) {
+      if (projectIds.includes(savedProject)) state.tenant = savedProject;
+      else if (!projectIds.includes(state.tenant)) state.tenant = projectIds[0];
+      try { localStorage.setItem('baseline.projectId', state.tenant); } catch (e) { /* ignore */ }
+    } else {
+      state.tenant = data.workspace_tenant || data.default_tenant
+        || (state.tenants.find((t) => !t.is_platform) || {}).id
+        || (state.tenants[0] && state.tenants[0].id) || 'platform';
+    }
     if (!state.tenants.some((t) => t.id === state.tenant)) state.tenant = 'platform';
     updateAuthUI();
     await restoreSessions();
+    await loadDocuments();
     renderAgentStatus();
+    renderProjects();
     renderLayout();
     renderMessages();
   }
@@ -781,10 +1032,11 @@
     }
     const tenant = state.tenant;
     if (tenant === 'platform') {
-      toast('当前工作区不能上传；请检查后端配置。', 'warn');
+      toast('请先新建项目，再上传私有文件。', 'warn');
       return;
     }
-    const mark = Boolean($('#uploadAsReq') && $('#uploadAsReq').checked);
+    const role = ($('#uploadRole') && $('#uploadRole').value) || 'reference';
+    const mark = role === 'requirement';
     const btn = $('#uploadBtn');
     const label = btn ? btn.querySelector('span') : null;
     const oldText = label ? label.textContent : '';
@@ -800,13 +1052,15 @@
           filename: name,
           content_base64: b64,
           mark_requirement: mark,
+          document_role: role,
         },
       });
       if (tenant !== state.tenant) return;
       const r = data.result || {};
-      toast(`已上传：${r.filename || name}（${r.chunks || 0} 条片段${r.marked ? '，已标记为项目明确要求' : '，参考资料'}）`);
+      toast(`已上传：${r.filename || name}（${r.chunks || 0} 条片段 · ${roleLabel(r.role || role)}）`);
       state.bootstrap = await api('/api/bootstrap');
       renderAgentStatus();
+      await loadDocuments();
     } catch (e) {
       toast(`上传失败：${e.message}`, 'error');
     } finally {
@@ -831,6 +1085,33 @@
       try { localStorage.setItem('baseline.localMode', '1'); } catch (e) { /* ignore */ }
       hideAuth();
       try { await startApp(); } catch (e) { toast(e.message, 'error'); }
+    });
+    const projectSelect = $('#projectSelect');
+    if (projectSelect) projectSelect.addEventListener('change', () => {
+      switchProject(projectSelect.value);
+    });
+    const newProjectBtn = $('#newProjectBtn');
+    if (newProjectBtn) newProjectBtn.addEventListener('click', openProjectModal);
+    const projectCloseBtn = $('#projectCloseBtn');
+    if (projectCloseBtn) projectCloseBtn.addEventListener('click', closeProjectModal);
+    const projectCreateBtn = $('#projectCreateBtn');
+    if (projectCreateBtn) projectCreateBtn.addEventListener('click', createProject);
+    const docCloseBtn = $('#docCloseBtn');
+    if (docCloseBtn) docCloseBtn.addEventListener('click', closeDocModal);
+    const docSaveBtn = $('#docSaveBtn');
+    if (docSaveBtn) docSaveBtn.addEventListener('click', saveDocumentEdit);
+    const docDeleteBtn = $('#docDeleteBtn');
+    if (docDeleteBtn) docDeleteBtn.addEventListener('click', deleteCurrentDocument);
+    const docReplaceBtn = $('#docReplaceBtn');
+    if (docReplaceBtn) docReplaceBtn.addEventListener('click', () => {
+      const fi = $('#docReplaceInput');
+      if (fi) fi.click();
+    });
+    const docReplaceInput = $('#docReplaceInput');
+    if (docReplaceInput) docReplaceInput.addEventListener('change', () => {
+      const file = docReplaceInput.files && docReplaceInput.files[0];
+      docReplaceInput.value = '';
+      if (file) replaceDocumentFile(file);
     });
 
     const askForm = $('#askForm');
@@ -880,6 +1161,8 @@
         sendAsk(el.dataset.query || '');
       } else if (action === 'open-session') {
         openSession(el.dataset.sessionId || '');
+      } else if (action === 'open-doc') {
+        openDocument(el.dataset.docId || '');
       } else if (action === 'choose-option') {
         state.pendingChoice = {
           msgIndex: Number(el.dataset.msgIndex),

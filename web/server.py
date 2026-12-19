@@ -38,10 +38,13 @@ from src.tenancy.registry import (PLATFORM, decisions_dir, list_tenants,  # noqa
                                   validate_tenant_id)
 from src.tenancy.requirements import (load_contract_manifest,  # noqa: E402
                                       load_manifest)
-from src.tenancy.upload import ingest_upload  # noqa: E402
+from src.tenancy.upload import (delete_document, get_document,  # noqa: E402
+                                ingest_upload, list_documents,
+                                replace_document, update_document)
 from src.v2.decisions import load_decision  # noqa: E402
 from src.v2.search import clear_cache  # noqa: E402
 from src.runtime import auth as auth_store  # noqa: E402
+from src.runtime import projects as projects_store  # noqa: E402
 from src.runtime import sessions as sessions_store  # noqa: E402
 from src.runtime import usage as usage_store  # noqa: E402
 
@@ -360,10 +363,10 @@ def _api_decisions(query):
 
 
 def _api_upload(payload):
-    """本机私有资料上传：只允许写入私有租户，不写入平台库、不调用外部 LLM。"""
+    """本机私有资料上传：只允许写入私有项目，不写入平台库、不调用外部 LLM。"""
     tid = _validate_tenant(str(payload.get("tenant_id") or PLATFORM))
     if tid == PLATFORM:
-        raise ValueError("不能上传到平台基准库；请选择私有资料域")
+        raise ValueError("不能上传到平台基准库；请选择私有项目")
     filename = str(payload.get("filename") or "").strip()
     content_b64 = payload.get("content_base64")
     if not filename:
@@ -375,7 +378,91 @@ def _api_upload(payload):
     except Exception:  # noqa: BLE001
         raise ValueError("文件内容编码非法")
     mark = bool(payload.get("mark_requirement", False))
-    result = ingest_upload(tid, filename, data, mark_requirement=mark)
+    role = payload.get("document_role")
+    result = ingest_upload(tid, filename, data, mark_requirement=mark,
+                           document_role=role)
+    clear_cache()
+    return {"ok": True, "result": result}
+
+
+def _api_projects_list():
+    return {"ok": True, "projects": projects_store.list_projects()}
+
+
+def _api_projects_create(payload):
+    rec = projects_store.create_project(payload.get("name"))
+    return {"ok": True, "project": rec}
+
+
+def _api_projects_rename(payload):
+    rec = projects_store.rename_project(str(payload.get("project_id") or ""),
+                                        payload.get("name"))
+    return {"ok": True, "project": rec}
+
+
+def _api_documents_list(query):
+    tid = _validate_tenant(str((query.get("tenant_id") or [PLATFORM])[0]))
+    if tid == PLATFORM:
+        raise ValueError("平台基准库不支持文档管理")
+    return {"ok": True, "tenant_id": tid, "documents": list_documents(tid)}
+
+
+def _api_document_get(query):
+    tid = _validate_tenant(str((query.get("tenant_id") or [PLATFORM])[0]))
+    if tid == PLATFORM:
+        raise ValueError("平台基准库不支持文档管理")
+    doc_id = str((query.get("doc_id") or [""])[0]).strip()
+    if not doc_id:
+        raise ValueError("doc_id 不能为空")
+    rec = get_document(tid, doc_id)
+    if rec is None:
+        return {"ok": True, "document": None}
+    return {"ok": True, "document": rec}
+
+
+def _api_document_update(payload):
+    tid = _validate_tenant(str(payload.get("tenant_id") or PLATFORM))
+    if tid == PLATFORM:
+        raise ValueError("平台基准库不支持文档管理")
+    doc_id = str(payload.get("doc_id") or "").strip()
+    if not doc_id:
+        raise ValueError("doc_id 不能为空")
+    rec = update_document(tid, doc_id,
+                          filename=payload.get("filename"),
+                          document_role=payload.get("document_role"))
+    clear_cache()
+    return {"ok": True, "document": rec}
+
+
+def _api_document_delete(payload):
+    tid = _validate_tenant(str(payload.get("tenant_id") or PLATFORM))
+    if tid == PLATFORM:
+        raise ValueError("平台基准库不支持文档管理")
+    doc_id = str(payload.get("doc_id") or "").strip()
+    if not doc_id:
+        raise ValueError("doc_id 不能为空")
+    result = delete_document(tid, doc_id)
+    clear_cache()
+    return {"ok": True, "result": result}
+
+
+def _api_document_replace(payload):
+    tid = _validate_tenant(str(payload.get("tenant_id") or PLATFORM))
+    if tid == PLATFORM:
+        raise ValueError("平台基准库不支持文档管理")
+    doc_id = str(payload.get("doc_id") or "").strip()
+    filename = str(payload.get("filename") or "").strip()
+    content_b64 = payload.get("content_base64")
+    if not doc_id or not filename:
+        raise ValueError("doc_id 和 filename 不能为空")
+    if not isinstance(content_b64, str) or not content_b64.strip():
+        raise ValueError("文件内容为空")
+    try:
+        data = base64.b64decode(content_b64, validate=True)
+    except Exception:  # noqa: BLE001
+        raise ValueError("文件内容编码非法")
+    result = replace_document(tid, doc_id, filename, data,
+                              document_role=payload.get("document_role"))
     clear_cache()
     return {"ok": True, "result": result}
 
@@ -513,6 +600,12 @@ class Handler(BaseHTTPRequestHandler):
                     "username": user or "",
                     "local_mode": not enabled,
                 })
+            if path == "/api/projects":
+                return self._json(200, _api_projects_list())
+            if path == "/api/documents":
+                return self._json(200, _api_documents_list(query))
+            if path == "/api/document":
+                return self._json(200, _api_document_get(query))
             if path == "/api/bootstrap":
                 return self._json(200, _bootstrap())
             if path == "/api/sessions":
@@ -567,6 +660,16 @@ class Handler(BaseHTTPRequestHandler):
                                   cookie=self._auth_cookie("", clear=True))
             if path == "/api/ask":
                 return self._json(200, _api_ask(payload))
+            if path == "/api/projects":
+                return self._json(200, _api_projects_create(payload))
+            if path == "/api/projects/rename":
+                return self._json(200, _api_projects_rename(payload))
+            if path == "/api/document/update":
+                return self._json(200, _api_document_update(payload))
+            if path == "/api/document/delete":
+                return self._json(200, _api_document_delete(payload))
+            if path == "/api/document/replace":
+                return self._json(200, _api_document_replace(payload))
             if path == "/api/sessions":
                 return self._json(200, _api_session_create(payload))
             if path == "/api/session/save":

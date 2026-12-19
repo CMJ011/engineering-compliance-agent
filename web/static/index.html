@@ -37,6 +37,48 @@
       <button class="auth-skip" id="authSkip" type="button">跳过，本机直接使用</button>
     </div>
   </div>
+  <div class="doc-modal" id="docModal" hidden>
+    <div class="doc-dialog" role="dialog" aria-modal="true" aria-labelledby="docModalTitle">
+      <div class="doc-head">
+        <h2 id="docModalTitle">文档详情</h2>
+        <button class="doc-close" id="docCloseBtn" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="doc-meta" id="docMeta"></div>
+      <label class="doc-field">文件名
+        <input id="docNameInput" type="text" maxlength="120">
+      </label>
+      <label class="doc-field">文件角色
+        <select id="docRoleSelect">
+          <option value="reference">参考资料</option>
+          <option value="requirement">项目明确要求</option>
+          <option value="contract">本项目合同</option>
+        </select>
+      </label>
+      <div class="doc-actions">
+        <button class="doc-save" id="docSaveBtn" type="button">保存修改</button>
+        <button class="doc-replace" id="docReplaceBtn" type="button">替换文件</button>
+        <button class="doc-delete" id="docDeleteBtn" type="button">删除文档</button>
+      </div>
+      <input type="file" id="docReplaceInput" accept=".pdf,.docx,.txt,.md" hidden>
+      <div class="doc-preview" id="docPreview"></div>
+    </div>
+  </div>
+
+  <div class="doc-modal" id="projectModal" hidden>
+    <div class="doc-dialog doc-dialog-small" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
+      <div class="doc-head">
+        <h2 id="projectModalTitle">新建项目</h2>
+        <button class="doc-close" id="projectCloseBtn" type="button" aria-label="关闭">×</button>
+      </div>
+      <label class="doc-field">项目名称
+        <input id="projectNameInput" type="text" maxlength="40" placeholder="例如：XX 实验楼修缮项目">
+      </label>
+      <div class="doc-actions">
+        <button class="doc-save" id="projectCreateBtn" type="button">创建项目</button>
+      </div>
+    </div>
+  </div>
+
   <div class="app-shell">
     <aside class="sidebar" aria-label="侧栏">
       <div class="side-top">
@@ -61,20 +103,30 @@
           <span>新会话</span>
         </button>
 
+        <div class="side-section project-section">
+          <div class="side-label">当前项目</div>
+          <div class="project-row">
+            <select class="project-select" id="projectSelect" aria-label="当前项目"></select>
+            <button class="project-new-btn" id="newProjectBtn" type="button" title="新建项目" aria-label="新建项目">+</button>
+          </div>
+        </div>
+
         <div class="side-section upload-section" id="uploadSection">
-          <div class="side-label">私有资料</div>
-          <button class="upload-btn" id="uploadBtn" type="button" title="上传私有文件到当前会话">
+          <div class="side-label">私域文档</div>
+          <button class="upload-btn" id="uploadBtn" type="button" title="上传私有文件到当前项目">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 16V5M7.5 9.5L12 5l4.5 4.5"/>
               <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>
             </svg>
             <span>上传私有文件</span>
           </button>
-          <label class="upload-check">
-            <input type="checkbox" id="uploadAsReq" checked>
-            <span>作为项目明确要求</span>
-          </label>
+          <select class="upload-role" id="uploadRole" aria-label="文件角色">
+            <option value="reference">参考资料</option>
+            <option value="requirement" selected>项目明确要求</option>
+            <option value="contract">本项目合同</option>
+          </select>
           <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md" hidden>
+          <div class="document-list" id="documentList" aria-live="polite"></div>
         </div>
 
         <div class="side-section history-section">

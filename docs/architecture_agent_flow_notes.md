@@ -4,7 +4,7 @@
 - 高清导出：[`docs/architecture_agent_flow.png`](architecture_agent_flow.png)
   - 逻辑画布：**1672 × 941**（16:9 横版）
   - 导出尺寸：**3344 × 1882**（1672×941 的 2× 高清渲染）
-- 数字口径：**287 tests**；平台 576 chunk / 538 条进索引
+- 数字口径：**290 tests**；平台 576 chunk / 538 条进索引
 - 依据：`README.md`、`docs/architecture.md`、`docs/acceptance.md`、`docs/limitations.md`、`web/README.md`、`web/server.py`、`src/agent/agent.py`、`src/generate/pipeline.py`、`src/v2/requirement_check.py`、`src/v2/merge.py`、`src/v2/decisions.py`、`eval/agent_smoke_results.json`、`eval/agent_smoke_demo_acme.json`、`eval/agent_smoke_report.md`、`eval/acceptance/`。
 
 ---
@@ -15,7 +15,7 @@
 基线 · 工程资料合规问答单 Agent 流程链路
 preflight → LLM Planner（严格 JSON action）→ 确定性工具 → LLM Synthesizer → Verifier → answer / fallback
 
-[入口层] query + tenant_id（Web/CLI） | /api/requirement | /api/choice | 287 tests / 回放
+[入口层] query + tenant_id（Web/CLI） | /api/requirement | /api/choice | 290 tests / 回放
 
 [单 Agent 主链路 · Agent.run(query + tenant_id)]
  STEP 01 preflight
@@ -53,7 +53,7 @@ preflight → LLM Planner（严格 JSON action）→ 确定性工具 → LLM Syn
 | Planner 严格 JSON action，非 function calling | 通过 | STEP 02 标注严格 JSON action；合法 JSON 按 action 路由，非法 JSON → `_heuristic_plan`；`LLMClient.chat()` 未实现 tools |
 | LLM 不裁决、不检索、不改工具字段 | 通过 | 工具层标注“规则结果为准 · LLM 不能绕过”；Synthesizer 标注“不检索 · 不裁决 · 不改 clauses / citations / gate”；Verifier 校验工具字段未被修改；冲突跳过 Synthesizer，LLM 不得选边 |
 | 流程与代码一致 | 通过 | 各步骤、gate 分支、重试 1 次、fallback 原因与具体函数见 §3 |
-| 数字与证据一致 | 通过 | 287 tests、576/538、P1/A3/demo-acme 行为均来自当前 README、验收日志与 smoke JSON；见 §4 |
+| 数字与证据一致 | 通过 | 290 tests、576/538、P1/A3/demo-acme 行为均来自当前 README、验收日志与 smoke JSON；见 §4 |
 | 无伪造数据 / 无假 LLM | 通过 | 输出契约与 Web UI 行明确“只显示真实字段 / 不硬编码模型、角色”；场景均来自真实 smoke 结果 |
 | 文字与渲染 | 通过 | 1672×941 逻辑画布、Edge 2× 导出；逐区核对无文字溢出、遮挡或截断；SVG 为可编辑源 |
 | 不照搬参考图内容 | 通过 | 沿用浅灰白 16:9 排版语言；无汽车、多 Agent 网络、MCP/SOA/SKILL 或参考图水印 |
@@ -92,7 +92,7 @@ preflight → LLM Planner（严格 JSON action）→ 确定性工具 → LLM Syn
 
 - 平台 576 chunk（GB50300 92 + GB55032 69 + GF 415）→ BM25 索引 538（排除条文说明/front_matter 等非正文）。
 - 人工标注 5 条 requirement + 1 条 obligation。
-- 287 tests（干净环境 0 skip）；42 条基线 = S-2 22 + B-25 10 + C5 10；C5-tenant 14/14。
+- 290 tests（干净环境 0 skip）；42 条基线 = S-2 22 + B-25 10 + C5 10；C5-tenant 14/14。
 - `required_facts`：主回答 + 完整依据 14/14；仅看 `answer` 11/14（C1-05 / C2-01 / C3-05 部分事实位于辅助依据）；B-25 两种口径均 10/10。
 - 完整口径说明见 `docs/acceptance.md`；数据缺口与范围限制见 `docs/limitations.md`。
 

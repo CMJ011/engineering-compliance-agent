@@ -2,7 +2,7 @@
 
 面向施工资料员、项目技术员的工程资料合规问答助手：把规范条文与合同示范文本变成**可查、可判、可追溯**的回答，并对无法判定的冲突并列展示、交由客户选择并留痕。
 
-- 测试：**287 tests OK**（干净环境同样 287 通过、0 skip）
+- 测试：**290 tests OK**（干净环境同样 290 通过、0 skip）
 - 核心原则：**确定性规则负责判定，LLM 只负责规划、抽取与语言组织**；强制底线、甲方要求优先级、可采性、引用与数字校验由规则完成。
 
 ---
@@ -36,7 +36,7 @@
 | 冲突处理 | `gate=conflict`：不输出单一结论，列出 `options[]` 与 `admissible` / `admissible_reason`；客户选择后由 `resolve_decision` / `apply_choice` 生成确定性结论并写入 JSONL 决策日志 |
 | 单 Agent LLM 主链路 | LLM Planner（严格 JSON action 协议）→ 确定性工具 → LLM Synthesizer → Verifier；不做多 Agent |
 | 隐私与脱敏 | 私有租户 + 外部 LLM 默认阻止；本地模型放行；显式授权才发送最小必要内容；输出/日志/异常脱敏 |
-| 本地 Web UI | Python 标准库 HTTP 服务（`web/server.py`，无 FastAPI 依赖）；单工作区纯白问答封面（前端不展示资料域选择；标准库 + 用户上传文件双库检索，引用标注「标准库」/「你提供的文件」）；侧栏历史会话、可选本地账号与脱敏使用日志 |
+| 本地 Web UI | Python 标准库 HTTP 服务（`web/server.py`，无 FastAPI 依赖）；纯白问答封面（平台标准库 + 当前项目私有文件双库检索，引用标注「标准库」/「你提供的文件」）；支持多项目切换、私域文档增删改查、侧栏历史会话、可选本地账号与脱敏使用日志 |
 
 ---
 
@@ -135,7 +135,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 - 平台-only 路径：平台检索、门控与短回答；平台问题与合同问题按域路由。
 - 租户路径：两库同时检索（不设私有优先）→ 适用性 → 可采性 → 版本/重复 → 甲方明确要求 → 严格度 → 缺口互补 → 拒答；需要客户选择时返回 `gate=conflict`。
 - 演示租户 `demo-acme` 位于 `tenants/demo-acme/`（`gitignored`，本地 synthetic 数据）；可用 `python tools/demo_v2.py` 重建；用于评估与 Agent smoke。
-- Web UI 使用后端隐藏的单一工作区租户（`bootstrap.workspace_tenant`，优先 `tenant-demo`）；前端不展示资料域/租户选择器；每次提问自动同时检索平台标准库 + 该工作区用户上传文件，引用标注出处。
+- Web UI 以“项目”为入口（每个项目对应一个私有租户）：侧栏可切换当前项目或新建项目；每次提问自动同时检索平台标准库 + 当前项目私有文件，引用标注出处；不向用户暴露“资料域/租户”抽象概念。
 - 租户管理 CLI：`python tools/tenant_admin.py list|create|delete|paths|mark|contract`。
 
 ---
@@ -162,6 +162,9 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 ### 本地 Web UI
 
 - 入口：`python web/server.py --host 127.0.0.1 --port 8765 --open`；默认只监听本机；支持可选本地账号（首次可创建账号或跳过直接使用；创建后 `/api/*` 需要登录 Cookie），无多租户 SaaS；支持本机私有资料上传（仅私有租户，PDF/DOCX/TXT/MD 基础文本解析）。
+- 项目与私域文档：每个工程项目对应一个私有租户目录 `tenants/<project_id>/`；侧栏可切换「当前项目」或新建项目。上传时角色可选 `参考资料` / `项目明确要求` / `本项目合同`；文档列表支持查看原文预览、改名、改角色、替换文件、删除；平台基准库只读，不允许上传或修改文档。
+- 文档元数据保存在项目目录 `documents.json`；删除文档会同步清理 `raw/parsed`、明确要求 manifest，若删除的是最后一个合同文件则合同完整性声明恢复为未声明；所有检索缓存立即刷新。
+- 项目切换后：提问只检索平台标准库 + 当前项目私有库；历史会话按项目分开；使用日志记录项目（`tenant_id`）；不同项目的文档互不可见、不可操作。
 - 历史会话：保存在 `data/runtime/sessions/<tenant>/<session_id>.json`；侧栏展示历史会话，可切换继续；「新会话」只开始新会话，不删除旧会话；浏览器同时保留 `sessionStorage` 缓存。
 - 使用日志：`data/runtime/logs/usage.jsonl`；每条记录包含时间、租户、会话、脱敏问题摘要、`gate`、`llm_used/answer_llm_used/model/fallback`、引用数与耗时；不记录 API Key 与完整私有原文。
 - 本地账号：`data/runtime/users.json`（PBKDF2-HMAC-SHA256 盐与哈希，不保存明文密码）；登录令牌只保存 SHA-256 摘要；账号与数据都只在本机。
@@ -169,15 +172,17 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 - 后端：Python 标准库 `ThreadingHTTPServer`；静态页面位于 `web/static/`。
 - 端口互斥：同一端口只允许一个 `web/server.py`；端口被占用时报 `PORT_IN_USE`、退出码 2，不自动结束其他进程；可用 `--port` 指定其他端口。
 - 接口：
-  - `GET /api/bootstrap`：应用信息、统计、租户列表、`workspace_tenant`（前端隐藏工作区）、隐私状态与 `app.agent`（`enabled / llm_configured / model / local_model / provider / external_allowed_for_private`；兼容保留 `app.privacy`）
+  - `GET /api/bootstrap`：应用信息、统计、租户列表、`workspace_tenant`（默认项目工作区）、隐私状态与 `app.agent`（`enabled / llm_configured / model / local_model / provider / external_allowed_for_private`；兼容保留 `app.privacy`）
   - `POST /api/ask`：`{tenant_id, query}` → Agent 结果
   - `POST /api/requirement`：`{tenant_id, text}` → 强制 requirement_check 工具 + Agent 字段
   - `POST /api/choice`：`{tenant_id, decision_id, option_id, chosen_by, reason}` → 客户选择后的确定性结论
-  - `POST /api/upload`：`{tenant_id, filename, content_base64, mark_requirement}` → 本机私有资料上传到当前私有租户（PDF/DOCX/TXT/MD，≤8 MB；不写入平台库）
+  - `POST /api/upload`：`{tenant_id, filename, content_base64, mark_requirement?, document_role?}` → 本机私有资料上传到当前项目（PDF/DOCX/TXT/MD，≤8 MB；角色 `reference|requirement|contract`；不写入平台库）
+  - `GET /api/projects`、`POST /api/projects`、`POST /api/projects/rename`：项目列表、新建项目、重命名
+  - `GET /api/documents?tenant_id=`、`GET /api/document?tenant_id=&doc_id=`、`POST /api/document/update`、`POST /api/document/replace`、`POST /api/document/delete`：当前项目私域文档列表、查看、改名/改角色、替换、删除
   - `GET /api/sessions?tenant_id=`、`POST /api/sessions`、`GET /api/session?tenant_id=&session_id=`、`POST /api/session/save`：本地历史会话列表/读取/保存
   - `GET /api/auth/status`、`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout`：可选本地账号状态与登录
   - `GET /api/decisions`、`GET /api/decision`：决策日志查询与回放
-- 界面：单工作区纯白问答封面（侧栏历史会话、私有资料上传 + 状态、居中标题/大圆角输入框、对话区；不展示资料域/租户选择）；左侧 `#agentStatus` 读取 `app.agent`（Agent 开关、LLM 模型/配置）；每条回答 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；引用依据卡片分别标注「标准库」与「你提供的文件」；折叠区“查看步骤”仅展示 `tool_trace`。界面不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明；隐私阻断策略仍由后端强制执行。同一会话内上传文件保存在后端隐藏工作区；问答与历史会话保存在本机会话文件并同步缓存到 sessionStorage，关闭/刷新不丢；前端不展示数据库统计、条文库内容、工作台/要求判断/决策日志页面。
+- 界面：纯白问答封面（侧栏当前项目、私域文档、历史会话、Agent/模型状态、居中标题/大圆角输入框、对话区；不展示“资料域/租户”抽象概念）；左侧 `#agentStatus` 读取 `app.agent`（Agent 开关、LLM 模型/配置）；每条回答 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；引用依据卡片分别标注「标准库」与「你提供的文件」；折叠区“查看步骤”仅展示 `tool_trace`。界面不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明；隐私阻断策略仍由后端强制执行。上传文件与文档管理作用域为当前项目私有库；问答与历史会话保存在本机会话文件并同步缓存到 sessionStorage，关闭/刷新不丢；前端不展示数据库统计、条文库内容、工作台/要求判断/决策日志页面。
 - 说明详见 [web/README.md](web/README.md)。
 
 ---
@@ -192,7 +197,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 | 显式授权 | `ALLOW_EXTERNAL_LLM_FOR_PRIVATE=true` 时允许发送**最小必要**内容（Planner 只发送用户问题；Synthesizer 只发送主依据观测与规则结论，不发送整个语料/不相关私有库内容） |
 | 统一判定入口 | `src/generate/privacy.py::llm_privacy_decision`；Agent 每次 Planner/Synthesizer 调用前、Pipeline 语言层与 requirement_check 抽取、CLI 均调用，不能绕过 |
 | 脱敏 | `src/generate/redact.py`：输出/异常/决策日志不出现 API key/Bearer/Authorization（保留 `mask_key`）；日志 query/内容对手机号、身份证号、邮箱、`sk-...`、`api_key=...` 脱敏 |
-| 默认演示租户 | Web UI 使用隐藏工作区租户（`bootstrap.workspace_tenant`，优先 `tenant-demo`），前端不提供资料域切换；私有租户下外部 LLM 默认被阻止并回退规则；后端 API/CLI 仍可按 `tenant_id` 查询其他租户 |
+| 默认与项目 | Web UI 默认打开默认项目（存在 `tenant-demo` 时用 `tenant-demo`，否则第一个项目或新建项目）；项目可切换；私有项目下外部 LLM 默认被阻止并回退规则；后端 API/CLI 仍可按 `tenant_id` 查询其他租户 |
 
 - **GF-2017-0201 是参考模板，不是用户合同**；未提供用户合同时只输出“未提供合同：无法确认合同约定”，不推断“合同未约定”。
 - 冲突 `gate=conflict` 跳过 Synthesizer，LLM 不能选边；客户选择结论由 `resolve_decision` 确定性生成。
@@ -204,7 +209,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 
 | 项目 | 结果 |
 |---|---|
-| 全量测试 | **287 tests OK**（干净环境无 `tenants/demo-acme`：287 通过、0 skip；带 demo 租户：287 通过） |
+| 全量测试 | **290 tests OK**（干净环境无 `tenants/demo-acme`：290 通过、0 skip；带 demo 租户：290 通过） |
 | S-2 标准 22 条 | gate 22/22；schema 22/22；引用越界/数值编造 0；L1 形式 22/22；引用集合 14/14；required_facts **14/14**（主回答+完整依据），仅看 `answer` 为 **11/14** |
 | B-25 合同 10 条 | gate 10/10；hit@8 10/10；首条 9/10；L1 形式 10/10；required_facts **10/10**（主回答+完整依据；仅看 `answer` 亦 10/10） |
 | 检索基线 | 索引 538；hit@8 14/14 = 100%；首条 9/14 |

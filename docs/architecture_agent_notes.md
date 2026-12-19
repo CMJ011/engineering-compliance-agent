@@ -4,7 +4,7 @@
 - 高清导出：[`docs/architecture_agent.png`](architecture_agent.png)
   - 逻辑画布：**1672 × 941**（16:9 横版）
   - 导出尺寸：**3344 × 1882**（1672×941 的 2× 高清渲染；缩放到 1672×941 仍按下列字号阅读）
-- 数字口径：**287 tests**，平台 576 chunk / 538 条进索引
+- 数字口径：**290 tests**，平台 576 chunk / 538 条进索引
 - 依据：`README.md`、`docs/architecture.md`、`docs/acceptance.md`、`docs/limitations.md`、`docs/sources_and_verification.md`、`web/README.md`、`web/server.py`、`src/agent/agent.py`、`src/generate/pipeline.py`、`src/v2/requirement_check.py`、`src/v2/merge.py`、`src/v2/decisions.py`、`eval/agent_smoke_report.md`、`eval/agent_smoke_results.json`、`eval/agent_smoke_demo_acme.json`、`eval/ui_single_workspace_check.json`、`eval/acceptance/01_unittest.log`～`06_run_c5_tenant.log`。
 
 ---
@@ -48,7 +48,7 @@ LLM 形态（DeepSeek/Ollama/Mock）  LLM Planner / 工具调度                
 | 单 Agent，不是多 Agent 网络 | 通过 | `src/agent/agent.py::Agent` 一个入口；只有 Planner / Synthesizer 两处 LLM 调用；无 Agent 间网络、无 MCP/SOA/SKILL 概念 |
 | LLM 只做规划 + 生成 | 通过 | 图中 LLM 仅出现在橙色的 `LLM Planner` 与 `LLM Synthesizer`；Verifier、工具层、规则守卫均为确定性模块；已标注“不检索 / 不裁决”“规则结果为准”“LLM 不得选边 / 不裁决” |
 | 不把 LLM 画成规则裁决者 | 通过 | 强制底线、甲方优先级、R0/R5、引用/数字校验全部在“校验层 / 确定性工具 / 规则守卫”；冲突 `gate=conflict` 跳过 Synthesizer |
-| 没有伪造数据 | 通过 | 576 / 538 / 5 / 1 / 287 / 42 / 14/14 等均来自当前语料、README、验收日志与 JSON 证据；`required_facts` 同时说明 14/14 与 11/14 口径（见 §4） |
+| 没有伪造数据 | 通过 | 576 / 538 / 5 / 1 / 290 / 42 / 14/14 等均来自当前语料、README、验收日志与 JSON 证据；`required_facts` 同时说明 14/14 与 11/14 口径（见 §4） |
 | 真实行为准确 | 通过 | 平台 `deepseek-flash` live smoke Planner+Synthesizer；`demo-acme` 默认 `privacy_blocked_external_llm`；前端只显示后端真实字段 |
 | 不借用参考图内容 | 通过 | 只采用浅灰白 16:9、圆角卡片、彩色层带、左右支撑柱、底部场景与图例的版式；未出现汽车/多 Agent 网络/MCP/SOA/SKILL 或参考图水印 |
 | 文字不溢出、不重叠 | 通过 | 以 1672×941 逻辑画布排版，Edge 2× 渲染后逐区核对卡片、标签、连接条与脚注；行标签、胶囊、侧栏注释与脚注边界均无溢出或重叠 |
@@ -64,7 +64,7 @@ LLM 形态（DeepSeek/Ollama/Mock）  LLM Planner / 工具调度                
 | 资料员 · Web UI | `web/static/index.html`、`web/static/app.js`、`web/static/app.css`、`web/server.py` | 本地 Web 问答界面；assistant meta 读取后端真实 `llm_used / model / llm_roles / answer_llm_used / fallback`；侧栏读取 `/api/bootstrap` 的 `app.agent`（Agent 开关、LLM 配置/模型、资料域、隐私限制）；“查看 Agent 步骤”只展示 `tool_trace` 的 plan/tool/verify/synthesizer，不展示隐藏推理；隐私阻断时提示私有内容未外发并已回退规则。 |
 | 项目技术负责人 | `web/server.py` 的 `/api/ask`、`/api/requirement`、`/api/choice`、`/api/decisions`、`/api/decision` | 使用同一单 Agent 入口进行条文问答、要求可执行性判断、冲突选项查看、客户选择与决策回放；`tenant_id` 显式传入。 |
 | CLI / 脚本 | `tools/run_agent_smoke.py`、`tools/run_requirement_check.py`、`tools/run_v2_query.py`、`tools/run_v2_choose.py`、`tools/tenant_admin.py`、`tools/demo_v2.py` | 运行 Agent smoke、强制 requirement CLI、租户两库查询/选择、租户 manifest 管理、演示租户重建；均复用同一套 Pipeline / v2 / decisions 规则。 |
-| 验收与测试 | `tests/`、`eval/acceptance/`、`eval/agent_smoke_results.json`、`eval/agent_smoke_demo_acme.json`、`eval/ui_single_workspace_check.json` | 全量 287 tests；42 条基线（S-2 22 + B-25 10 + C5 10）；C5-tenant 14/14；Agent live smoke 与 UI 真实字段实测均有留档。 |
+| 验收与测试 | `tests/`、`eval/acceptance/`、`eval/agent_smoke_results.json`、`eval/agent_smoke_demo_acme.json`、`eval/ui_single_workspace_check.json` | 全量 290 tests；42 条基线（S-2 22 + B-25 10 + C5 10）；C5-tenant 14/14；Agent live smoke 与 UI 真实字段实测均有留档。 |
 
 ### 3.2 连接条
 
@@ -119,7 +119,7 @@ LLM 形态（DeepSeek/Ollama/Mock）  LLM Planner / 工具调度                
 | 租户私有库 | `tenants/<tenant_id>/`、`src/tenancy/registry.py`、`src/tenancy/requirements.py` | 字段支持 `client_standard / client_contract / client_instruction` 等；`tenant_id` 强制过滤、不跨租户；平台 chunk 不得含 `client_*`，私有 chunk 必须含 `client_*`；私有内容不回流平台；`load_corpus(tenant_id)` / `load_support_corpus(tenant_id)` 必填。`demo-acme` 为 synthetic 演示租户，测试内临时创建/清理。 |
 | 人工标注 | `data/annotations/requirements_v0.json`（**5 条**）、`data/annotations/obligations_v0.json`（**1 条**） | 5 条 requirement：GB50300-2013#3.0.9、#3.0.10、GF-2017-0201#通用#15.2.1、#通用#7.3.2、GB55032-2022#4.2.2；1 条 obligation：GB55032-2022#4.2.2 `required_components=[主控项目, 一般项目]`。未标注事项不硬判（走 conflict / 不比较）。 |
 | 决策日志 | `data/runtime/decisions/<tenant_id>/<YYYY-MM-DD>.jsonl`（`.gitignore`，不入库） | 追加写入 `{decision_id, ts, tenant_id, trace_id, query, gate, conflict_options[], chosen_option_id, chosen_by, reason, citations[], latency_ms}`；按 `decision_id` 回放；改选/结论追加保持可追溯；写入前脱敏。 |
-| 评估与测试 | `tests/`（287）、`eval/acceptance/01_unittest.log`～`06_run_c5_tenant.log`、`eval/agent_smoke_*`、`eval/ui_*_browser_check.json` | 287 tests OK（干净环境 0 skip）；S-2 22 条：gate 22/22、L1 形式 22/22、hit@8 14/14；B-25 10/10；C5 10/10；C5-tenant 14/14；42 条基线 = S-2 22 + B-25 10 + C5 10（C5-tenant 14 为额外两库评估，不混算进 42）。 |
+| 评估与测试 | `tests/`（290）、`eval/acceptance/01_unittest.log`～`06_run_c5_tenant.log`、`eval/agent_smoke_*`、`eval/ui_*_browser_check.json` | 290 tests OK（干净环境 0 skip）；S-2 22 条：gate 22/22、L1 形式 22/22、hit@8 14/14；B-25 10/10；C5 10/10；C5-tenant 14/14；42 条基线 = S-2 22 + B-25 10 + C5 10（C5-tenant 14 为额外两库评估，不混算进 42）。 |
 
 ### 3.4 左右支撑柱
 
@@ -150,7 +150,7 @@ LLM 形态（DeepSeek/Ollama/Mock）  LLM Planner / 工具调度                
 | 576 chunk = GB50300 92 + GB55032 69 + GF 415 | 数据层 / 左栏 / 脚注 | `data/parsed/*.clauses.jsonl` 行数；`README.md` |
 | 538 进索引 | 数据层 / 左栏 | `eval/acceptance/02_run_baseline.log`：“索引条数：538”（排除非正文/说明/front_matter） |
 | 5 条 requirement + 1 条 obligation | 数据层 | `data/annotations/requirements_v0.json`、`obligations_v0.json` |
-| 287 tests（干净环境 0 skip） | 入口层 / 数据层 / 脚注 | `eval/acceptance/01_unittest.log`；`README.md`；`python -m unittest discover -s tests` |
+| 290 tests（干净环境 0 skip） | 入口层 / 数据层 / 脚注 | `eval/acceptance/01_unittest.log`；`README.md`；`python -m unittest discover -s tests` |
 | 42 条基线 = S-2 22 + B-25 10 + C5 10 | 入口层 / 数据层 | `eval/acceptance/03_run_s2.log`、`04_run_b25.log`、`05_run_c5.log` |
 | S-2：gate 22/22、L1 形式 22/22、hit@8 14/14 | 数据层 | `eval/acceptance/03_run_s2.log` |
 | required_facts：主回答+完整依据 14/14；仅 `answer` 11/14 | 底注 / 说明文档（图面用 42 条基线与数据层体现） | `docs/acceptance.md`；S-2 缺 C1-05 / C2-01 / C3-05 的部分事实位于辅助依据；不删事实、不弱化断言 |

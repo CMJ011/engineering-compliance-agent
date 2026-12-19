@@ -301,9 +301,11 @@ class TestFrontendStaticAgentStatus(unittest.TestCase):
     def test_html_has_agent_status_nodes(self):
         # 单工作区纯白问答封面：侧栏私有资料上传/Agent 状态 + 居中封面提问 + 对话区
         for el_id in ("agentStatus", "uploadSection", "uploadBtn",
-                      "uploadAsReq", "fileInput", "coverView", "chatView",
+                      "uploadRole", "fileInput", "coverView", "chatView",
                       "messages", "askForm", "askInput", "askBtn",
                       "suggestions", "newChatBtn", "sessionList",
+                      "projectSelect", "newProjectBtn", "projectModal",
+                      "documentList", "docModal",
                       "authOverlay", "authForm", "authSkip", "logoutBtn"):
             self.assertIn(f'id="{el_id}"', self.html)
         # 前端不再暴露资料域/租户选择器；不显示隐私/回退提示横幅与文案
@@ -336,6 +338,7 @@ class TestFrontendStaticAgentStatus(unittest.TestCase):
                       "/api/ask", "/api/choice", "/api/upload",
                       "/api/sessions", "/api/session",
                       "/api/auth/status", "/api/auth/login",
+                      "/api/projects", "/api/documents", "/api/document",
                       "workspace_tenant", "sessionStorage",
                       "source-origin", "你提供的文件", "标准库",
                       "data-agent-meta"):

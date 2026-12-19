@@ -1,6 +1,6 @@
 # 验收结果
 
-> 测试：**287 tests OK**（干净环境 287 通过、0 skip；带演示租户 287 通过）
+> 测试：**290 tests OK**（干净环境 290 通过、0 skip；带演示租户 290 通过）
 > 验收记录：`eval/acceptance/`（`01_unittest.log` ～ `06_run_c5_tenant.log` 与 `exit_codes.txt`）；六个命令退出码均为 0。
 
 ## 1. 测试
@@ -10,15 +10,15 @@ python -m unittest discover -s tests
 ```
 
 ```text
-Ran 287 tests ... OK
+Ran 290 tests ... OK
 ```
 
 - 测试覆盖：条文解析与元数据、检索与门控、引用三校验与数值校验、要求判定（数值/定性/合同状态）、两库检索与合并、冲突门控/options/客户选择/JSONL 决策日志、隐私开关与脱敏、单 Agent Planner/工具/Synthesizer/Verifier、本地 Web 接口与前端静态字段绑定、端口互斥与启动脚本。
 - 复现环境：
-  - 干净环境（无 `tenants/demo-acme`）：**287 通过、0 skip**。`tests/test_v3_ui_agent_status.py` 中相关用例在测试内临时创建 `demo-acme` 并在结束后清理（已有 `demo-acme` 时不会删除）。
-  - 带演示租户环境（存在 `tenants/demo-acme`）：**287 通过**。
+  - 干净环境（无 `tenants/demo-acme`）：**290 通过、0 skip**。`tests/test_v3_ui_agent_status.py` 中相关用例在测试内临时创建 `demo-acme` 并在结束后清理（已有 `demo-acme` 时不会删除）。
+  - 带演示租户环境（存在 `tenants/demo-acme`）：**290 通过**。
 - 编码：`tools/run_s2.py` 入口将 stdout/stderr 切换为 UTF-8；`PYTHONIOENCODING=gbk` 下 `run_s2.py` 退出码 0。`run_baseline` / `run_b25` / `run_c5` / `run_c5_tenant` / `run_requirement_check` / `run_llm_smoke`（默认不联网）在 GBK 下同样退出码 0。
-- 验收日志：`eval/acceptance/01_unittest.log`（287 tests OK）、`02_run_baseline.log`、`03_run_s2.log`、`04_run_b25.log`、`05_run_c5.log`、`06_run_c5_tenant.log`、`exit_codes.txt`。
+- 验收日志：`eval/acceptance/01_unittest.log`（290 tests OK）、`02_run_baseline.log`、`03_run_s2.log`、`04_run_b25.log`、`05_run_c5.log`、`06_run_c5_tenant.log`、`exit_codes.txt`。
 
 ## 2. 评估结果
 
@@ -80,14 +80,15 @@ python tools/run_agent_smoke.py --use-llm --tenant demo-acme --out eval/agent_sm
 
 ## 4. 本地 Web UI 验收（纯白问答封面）
 
-- **页面范围**：类通用问答大模型的纯白首屏：左侧栏（品牌、新会话、私有资料上传、真实 Agent/模型状态，不展示资料域/租户选择）；居中封面（标题「探索合规的答案之境」、「知识范围 · 标准库 + 你提供的文件」、大圆角输入框、示例问题）；提问后进入对话区（用户气泡、助手回答、引用依据及「标准库」/「你提供的文件」出处标签、折叠步骤、底部输入框）。`gate=conflict` 时在回答内展示 `options[]`，可采用选项填写选择人后调用 `/api/choice` 生成确定性结论。不展示数据库统计、条文库内容、测试数、工作台/独立要求判断/决策日志页面，也不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明。
-- **单工作区与会话持久化**：前端固定使用后端隐藏工作区 `bootstrap.workspace_tenant`（优先 `tenant-demo`）；提问自动做平台标准库 + 工作区用户文件双库合并检索；上传文件写入该工作区私有库；问答与历史会话保存在 `data/runtime/sessions/` 并同步缓存到 `sessionStorage`，刷新/重开/重启服务后可在侧栏继续；「新会话」只开始新会话，不删除旧会话与上传文件。
+- **页面范围**：类通用问答大模型的纯白首屏：左侧栏（品牌、新会话、当前项目、私域文档、历史会话、真实 Agent/模型状态）；居中封面（标题「探索合规的答案之境」、「知识范围 · 标准库 + 你提供的文件」、大圆角输入框、示例问题）；提问后进入对话区（用户气泡、助手回答、引用依据及「标准库」/「你提供的文件」出处标签、折叠步骤、底部输入框）。`gate=conflict` 时在回答内展示 `options[]`，可采用选项填写选择人后调用 `/api/choice` 生成确定性结论。不展示数据库统计、条文库内容、测试数、工作台/独立要求判断/决策日志页面，也不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明。
+- **多项目与会话持久化**：前端以「当前项目」为作用域（项目即私有租户，默认项目优先 `tenant-demo`）；提问自动做平台标准库 + 当前项目私有文件双库合并检索；上传与文档管理写入当前项目；问答与历史会话保存在 `data/runtime/sessions/` 并同步缓存到 `sessionStorage`，刷新/重开/重启服务后可在侧栏继续；「新会话」只开始新会话，不删除旧会话与上传文件。
 - **真实字段显示**：左侧 `#agentStatus` 读取 `/api/bootstrap` 的 `app.agent`（`enabled / llm_configured / model / local_model / external_allowed_for_private`）；每条回答 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；折叠区“查看步骤（N）”只展示 `tool_trace` 的步骤与状态。界面不展示隐私提示横幅、模型胶囊、规则回退胶囊或侧栏隐私说明。
 - **自动化检查**：`tests/test_v3_ui_agent_status.py` 的静态断言覆盖真实字段绑定（非硬编码模型名）、纯白封面结构、不含数据库统计/决策日志接口/工作台节点；`tests/test_agent_web.py` 保持静态文件清单与 Agent 接口回归。
-- **单工作区浏览器实测（Edge）**：页面无「资料域」文字、无租户选择器、无隐私提示横幅/规则回退胶囊/侧栏隐私说明；隐藏工作区为 `tenant-demo`；提问「本项目工期是多少天？」同时返回标准库与用户文件引用（共 16 条：标准库 8 / 你提供的文件 8），来源标签分别标注；历史会话保存在服务端并在侧栏显示，刷新/重开后仍在；页面无 JS 错误。无提示检查见 [eval/ui_single_workspace_check.json](../eval/ui_single_workspace_check.json)，来源计数见 [eval/ui_llm_refine_check.json](../eval/ui_llm_refine_check.json)。
-- **本地账号、会话与使用日志实测**：首次打开显示「创建本地账号」页面，可创建账号或跳过直接使用；创建后 `/api/*` 要求登录 Cookie（未登录返回 401），登出后失效；使用日志写入 `data/runtime/logs/usage.jsonl` 且对手机号/邮箱/sk-/api_key 脱敏；`tests/test_runtime_state.py` 覆盖会话持久化、路径穿越校验、日志脱敏、密码哈希与登录令牌。`test_runtime_state` 4 条计入全量 287 tests。
+- **多项目浏览器实测（Edge）**：页面无「资料域」字样、无隐私提示横幅/规则回退胶囊/侧栏隐私说明；当前项目列表显示「默认项目」；文档列表显示当前项目已有文档并可打开详情弹窗；提问「本项目工期是多少天？」同时返回标准库与用户文件引用（共 16 条：标准库 8 / 你提供的文件 8），来源标签分别标注；历史会话保存在服务端并在侧栏显示，刷新/重开后仍在；页面无 JS 错误。无提示检查见 [eval/ui_single_workspace_check.json](../eval/ui_single_workspace_check.json)，来源计数见 [eval/ui_llm_refine_check.json](../eval/ui_llm_refine_check.json)。
+- **本地账号、会话与使用日志实测**：首次打开显示「创建本地账号」页面，可创建账号或跳过直接使用；创建后 `/api/*` 要求登录 Cookie（未登录返回 401），登出后失效；使用日志写入 `data/runtime/logs/usage.jsonl` 且对手机号/邮箱/sk-/api_key 脱敏；`tests/test_runtime_state.py` 覆盖会话持久化、路径穿越校验、日志脱敏、密码哈希与登录令牌。
+- **项目与私域文档 CRUD 实测**：创建项目可列出并重命名；上传文件可选 `参考资料 / 项目明确要求 / 本项目合同`；文档可查看片段预览、改名、改角色、替换文件、删除；删除文档同步清理解析文件、原始文件与明确要求 manifest，删除最后一个合同后合同完整性声明复位；跨项目按 `tenant_id` 隔离、不能用其他项目 `doc_id` 删除。`tests/test_projects_documents.py` 3 条覆盖上述路径；与 `test_runtime_state.py` 4 条合计计入全量 290 tests。
 - **私有工作区 LLM 精炼实测（2026-12-16）**：本机 `.env` 显式设置 `ALLOW_EXTERNAL_LLM_FOR_PRIVATE=true`；前端提问「本项目工期是多少天？」返回 `llm_used=true`、`answer_llm_used=true`、`model=deepseek-flash`、`llm_roles=["planner","synthesizer"]`、`fallback=null`，回答为一句结论（120 天）而非条文堆叠；引用 16 条中默认只显示 2 条主依据卡片，其余 14 条折叠，条文原文需点「查看原文」展开。记录见 [eval/ui_llm_refine_check.json](../eval/ui_llm_refine_check.json)，截图 `deliverables/test_docs/大模型精炼_回答.png`。
-- **私有文件上传与隐私回退实测（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE=false` 时）**：把 `deliverables/test_docs/项目专用质量与验收要求_测试私有文件.docx` 上传到隐藏工作区（勾选「作为项目明确要求」），解析为 1 条片段并写入 `tenants/tenant-demo/parsed/` 与 manifest；提问「本项目工期是多少天？」返回 uploaded 文件引用，`gate=answer`、`fallback=privacy_blocked_external_llm`，无 `schema_errors/check_errors`。记录见 [eval/ui_upload_check.json](../eval/ui_upload_check.json)。
+- **私有文件上传与隐私回退实测（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE=false` 时）**：把 `deliverables/test_docs/项目专用质量与验收要求_测试私有文件.docx` 上传到默认项目（角色选「项目明确要求」），解析为 1 条片段并写入 `tenants/tenant-demo/parsed/` 与 manifest；提问「本项目工期是多少天？」返回 uploaded 文件引用，`gate=answer`、`fallback=privacy_blocked_external_llm`，无 `schema_errors/check_errors`。记录见 [eval/ui_upload_check.json](../eval/ui_upload_check.json)。
 - **端口互斥**：`SingleBindHTTPServer`（`allow_reuse_address=False` + Windows `SO_EXCLUSIVEADDRUSE`）；同端口第二个实例返回退出码 2 并输出 `PORT_IN_USE`，不自动结束其他进程；`web/start_ui.bat` 检测失败并提示，支持可选端口参数。对应测试在 `tests/test_web_server_port.py`。
 - **GBK 控制台**：`tools/run_s2.py` 在入口对 stdout/stderr 重新配置 UTF-8；其余验收脚本在 GBK 下均正常退出。
 
@@ -104,7 +105,7 @@ python tools/run_c5_tenant.py
 
 | 日志 | 内容 | 退出码 |
 |---|---|---|
-| [eval/acceptance/01_unittest.log](../eval/acceptance/01_unittest.log) | 287 tests OK | 0 |
+| [eval/acceptance/01_unittest.log](../eval/acceptance/01_unittest.log) | 290 tests OK | 0 |
 | [eval/acceptance/02_run_baseline.log](../eval/acceptance/02_run_baseline.log) | hit@8 14/14 | 0 |
 | [eval/acceptance/03_run_s2.log](../eval/acceptance/03_run_s2.log) | schema 22/22、L1 22/22、required_facts 14/14 | 0 |
 | [eval/acceptance/04_run_b25.log](../eval/acceptance/04_run_b25.log) | gate 10/10、hit@8 10/10、required_facts 10/10 | 0 |
