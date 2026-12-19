@@ -2,7 +2,7 @@
 
 面向施工资料员、项目技术员的工程资料合规问答助手：把规范条文与合同示范文本变成**可查、可判、可追溯**的回答，并对无法判定的冲突并列展示、交由客户选择并留痕。
 
-- 测试：**283 tests OK**（干净环境同样 283 通过、0 skip）
+- 测试：**287 tests OK**（干净环境同样 287 通过、0 skip）
 - 核心原则：**确定性规则负责判定，LLM 只负责规划、抽取与语言组织**；强制底线、甲方要求优先级、可采性、引用与数字校验由规则完成。
 
 ---
@@ -36,7 +36,7 @@
 | 冲突处理 | `gate=conflict`：不输出单一结论，列出 `options[]` 与 `admissible` / `admissible_reason`；客户选择后由 `resolve_decision` / `apply_choice` 生成确定性结论并写入 JSONL 决策日志 |
 | 单 Agent LLM 主链路 | LLM Planner（严格 JSON action 协议）→ 确定性工具 → LLM Synthesizer → Verifier；不做多 Agent |
 | 隐私与脱敏 | 私有租户 + 外部 LLM 默认阻止；本地模型放行；显式授权才发送最小必要内容；输出/日志/异常脱敏 |
-| 本地 Web UI | Python 标准库 HTTP 服务（`web/server.py`，无 FastAPI 依赖）；单工作区纯白问答封面（前端不展示资料域选择；标准库 + 用户上传文件双库检索，引用标注「标准库」/「你提供的文件」） |
+| 本地 Web UI | Python 标准库 HTTP 服务（`web/server.py`，无 FastAPI 依赖）；单工作区纯白问答封面（前端不展示资料域选择；标准库 + 用户上传文件双库检索，引用标注「标准库」/「你提供的文件」）；侧栏历史会话、可选本地账号与脱敏使用日志 |
 
 ---
 
@@ -161,7 +161,11 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 
 ### 本地 Web UI
 
-- 入口：`python web/server.py --host 127.0.0.1 --port 8765 --open`；默认只监听本机；无账号/登录/SaaS；支持本机私有资料上传（仅私有租户，PDF/DOCX/TXT/MD 基础文本解析）。
+- 入口：`python web/server.py --host 127.0.0.1 --port 8765 --open`；默认只监听本机；支持可选本地账号（首次可创建账号或跳过直接使用；创建后 `/api/*` 需要登录 Cookie），无多租户 SaaS；支持本机私有资料上传（仅私有租户，PDF/DOCX/TXT/MD 基础文本解析）。
+- 历史会话：保存在 `data/runtime/sessions/<tenant>/<session_id>.json`；侧栏展示历史会话，可切换继续；「新会话」只开始新会话，不删除旧会话；浏览器同时保留 `sessionStorage` 缓存。
+- 使用日志：`data/runtime/logs/usage.jsonl`；每条记录包含时间、租户、会话、脱敏问题摘要、`gate`、`llm_used/answer_llm_used/model/fallback`、引用数与耗时；不记录 API Key 与完整私有原文。
+- 本地账号：`data/runtime/users.json`（PBKDF2-HMAC-SHA256 盐与哈希，不保存明文密码）；登录令牌只保存 SHA-256 摘要；账号与数据都只在本机。
+- Windows 桌面快捷方式：`建咨询`（图标 `assets/jianzixun.ico`，双击运行 `start_ui.vbs` 启动服务并打开界面）。
 - 后端：Python 标准库 `ThreadingHTTPServer`；静态页面位于 `web/static/`。
 - 端口互斥：同一端口只允许一个 `web/server.py`；端口被占用时报 `PORT_IN_USE`、退出码 2，不自动结束其他进程；可用 `--port` 指定其他端口。
 - 接口：
@@ -170,8 +174,10 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
   - `POST /api/requirement`：`{tenant_id, text}` → 强制 requirement_check 工具 + Agent 字段
   - `POST /api/choice`：`{tenant_id, decision_id, option_id, chosen_by, reason}` → 客户选择后的确定性结论
   - `POST /api/upload`：`{tenant_id, filename, content_base64, mark_requirement}` → 本机私有资料上传到当前私有租户（PDF/DOCX/TXT/MD，≤8 MB；不写入平台库）
+  - `GET /api/sessions?tenant_id=`、`POST /api/sessions`、`GET /api/session?tenant_id=&session_id=`、`POST /api/session/save`：本地历史会话列表/读取/保存
+  - `GET /api/auth/status`、`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout`：可选本地账号状态与登录
   - `GET /api/decisions`、`GET /api/decision`：决策日志查询与回放
-- 界面：单工作区纯白问答封面（侧栏私有资料上传 + 状态、居中标题/大圆角输入框、对话区；不展示资料域/租户选择）；左侧 `#agentStatus` 读取 `app.agent`（Agent 开关、LLM 模型/配置）；每条回答 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；引用依据卡片分别标注「标准库」与「你提供的文件」；折叠区“查看步骤”仅展示 `tool_trace`。界面不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明；隐私阻断策略仍由后端强制执行。同一会话内上传文件保存在后端隐藏工作区、问答保存在 sessionStorage，切换/刷新不丢；前端不展示数据库统计、条文库内容、工作台/要求判断/决策日志页面。
+- 界面：单工作区纯白问答封面（侧栏历史会话、私有资料上传 + 状态、居中标题/大圆角输入框、对话区；不展示资料域/租户选择）；左侧 `#agentStatus` 读取 `app.agent`（Agent 开关、LLM 模型/配置）；每条回答 meta 读取后端 `llm_used / model / llm_roles / answer_llm_used / fallback`，显示 `LLM · <model> · planner + synthesizer` 或 `规则回退 · <fallback>`；引用依据卡片分别标注「标准库」与「你提供的文件」；折叠区“查看步骤”仅展示 `tool_trace`。界面不展示隐私提示横幅、规则回退胶囊或侧栏隐私说明；隐私阻断策略仍由后端强制执行。同一会话内上传文件保存在后端隐藏工作区；问答与历史会话保存在本机会话文件并同步缓存到 sessionStorage，关闭/刷新不丢；前端不展示数据库统计、条文库内容、工作台/要求判断/决策日志页面。
 - 说明详见 [web/README.md](web/README.md)。
 
 ---
@@ -198,7 +204,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 
 | 项目 | 结果 |
 |---|---|
-| 全量测试 | **283 tests OK**（干净环境无 `tenants/demo-acme`：283 通过、0 skip；带 demo 租户：283 通过） |
+| 全量测试 | **287 tests OK**（干净环境无 `tenants/demo-acme`：287 通过、0 skip；带 demo 租户：287 通过） |
 | S-2 标准 22 条 | gate 22/22；schema 22/22；引用越界/数值编造 0；L1 形式 22/22；引用集合 14/14；required_facts **14/14**（主回答+完整依据），仅看 `answer` 为 **11/14** |
 | B-25 合同 10 条 | gate 10/10；hit@8 10/10；首条 9/10；L1 形式 10/10；required_facts **10/10**（主回答+完整依据；仅看 `answer` 亦 10/10） |
 | 检索基线 | 索引 538；hit@8 14/14 = 100%；首条 9/14 |
@@ -220,7 +226,7 @@ $env:PYTHONIOENCODING="utf-8"; python tools/run_s2.py
 - 平台人工标注覆盖仅 **5 条**，其余 571 条 `requirement_key/strictness=null`。
 - 部分标准题 top1 非期望；多条文完整依据上限 8 条，短回答只引主依据。
 - 单 Agent、无多 Agent；Planner 采用严格 JSON action 协议，不使用 OpenAI function calling。
-- 输入支持文本层 PDF/docx/txt/JSONL 与前端私有资料上传（PDF/DOCX/TXT/MD，基础文本提取），不做扫描件 OCR；无账号/多租户 SaaS；上传文件默认作为参考资料，勾选“作为项目明确要求”才写入当前租户 manifest。
+- 输入支持文本层 PDF/docx/txt/JSONL 与前端私有资料上传（PDF/DOCX/TXT/MD，基础文本提取），不做扫描件 OCR；可选本地单账号（默认可直接本地使用），不做多租户 SaaS；上传文件默认作为参考资料，勾选“作为项目明确要求”才写入当前租户 manifest；使用日志保存在本机并脱敏。
 - 平台-only 路径采用既有阈值与 coverage 门控；租户路径通过双库合并判定，同一问题两条路径可能一答一拒（当前路径行为，不是放宽阈值）。
 
 完整限制与不宣称项见 [docs/limitations.md](docs/limitations.md)。

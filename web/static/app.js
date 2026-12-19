@@ -43,6 +43,9 @@
     tenants: [],
     tenant: 'platform',
     messages: [],
+    sessions: [],
+    sessionId: null,
+    auth: { enabled: false, authenticated: false, username: '' },
     busy: false,
     uploading: false,
     pendingChoice: null,
@@ -448,6 +451,176 @@
     if (btn) btn.disabled = value;
   }
 
+  /* ---------- 本地账号（可选）与历史会话 ---------- */
+  function showAuth(mode) {
+    const overlay = $('#authOverlay');
+    if (!overlay) return;
+    const setup = mode === 'setup';
+    const title = $('#authTitle');
+    const desc = $('#authDesc');
+    const submit = $('#authSubmit');
+    const skip = $('#authSkip');
+    const err = $('#authError');
+    if (title) title.textContent = setup ? '创建本地账号' : '登录本地账号';
+    if (desc) desc.textContent = setup
+      ? '账号与密码只保存在本机；也可以跳过，直接本地使用。'
+      : '登录后继续你的历史会话与使用记录（仅保存在本机）。';
+    if (submit) submit.textContent = setup ? '创建并登录' : '登录';
+    if (skip) skip.hidden = !setup;
+    if (err) err.textContent = '';
+    overlay.dataset.mode = mode;
+    overlay.hidden = false;
+    const userInput = $('#authUser');
+    if (userInput) userInput.focus();
+  }
+
+  function hideAuth() {
+    const overlay = $('#authOverlay');
+    if (overlay) overlay.hidden = true;
+  }
+
+  function updateAuthUI() {
+    const user = $('#sideUser');
+    const logoutBtn = $('#logoutBtn');
+    const loggedIn = state.auth.enabled && state.auth.authenticated;
+    if (user) user.textContent = loggedIn ? state.auth.username : '本地使用';
+    if (logoutBtn) logoutBtn.hidden = !loggedIn;
+  }
+
+  async function submitAuth() {
+    const overlay = $('#authOverlay');
+    const mode = (overlay && overlay.dataset.mode) || 'login';
+    const username = ($('#authUser') && $('#authUser').value || '').trim();
+    const password = ($('#authPass') && $('#authPass').value) || '';
+    const err = $('#authError');
+    const submit = $('#authSubmit');
+    if (err) err.textContent = '';
+    if (!username || !password) {
+      if (err) err.textContent = '请填写账号和密码。';
+      return;
+    }
+    if (submit) submit.disabled = true;
+    try {
+      const path = mode === 'setup' ? '/api/auth/register' : '/api/auth/login';
+      const data = await api(path, { method: 'POST', body: { username, password } });
+      state.auth = { enabled: true, authenticated: true, username: data.username || username };
+      try { localStorage.setItem('baseline.localMode', '1'); } catch (e) { /* ignore */ }
+      hideAuth();
+      await startApp();
+    } catch (e) {
+      if (err) err.textContent = e.message;
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  }
+
+  async function logoutLocal() {
+    try { await api('/api/auth/logout', { method: 'POST', body: {} }); } catch (e) { /* ignore */ }
+    try { localStorage.removeItem('baseline.localMode'); } catch (e) { /* ignore */ }
+    window.location.reload();
+  }
+
+  function renderSessions() {
+    const root = $('#sessionList');
+    if (!root) return;
+    if (!state.sessions.length) {
+      root.innerHTML = '<div class="session-empty">暂无历史会话</div>';
+      return;
+    }
+    root.innerHTML = state.sessions.map((item) => {
+      const sid = item.session_id || '';
+      const active = sid && sid === state.sessionId;
+      const title = item.title || item.last_question || '新会话';
+      const count = Number(item.message_count || 0);
+      return `<button class="session-item ${active ? 'is-active' : ''}" type="button"
+        data-action="open-session" data-session-id="${esc(sid)}" title="${esc(title)}">
+        <span class="session-item-title">${esc(title)}</span>
+        <span class="session-item-meta">${count} 条消息</span>
+      </button>`;
+    }).join('');
+  }
+
+  async function refreshSessions() {
+    try {
+      const data = await api('/api/sessions?tenant_id=' + encodeURIComponent(state.tenant));
+      state.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+    } catch (e) {
+      return;
+    }
+    renderSessions();
+  }
+
+  async function openSession(sid) {
+    if (!sid) return;
+    try {
+      const data = await api('/api/session?tenant_id=' + encodeURIComponent(state.tenant)
+        + '&session_id=' + encodeURIComponent(sid));
+      if (!data.session) return;
+      state.sessionId = sid;
+      state.pendingChoice = null;
+      state.messages = (Array.isArray(data.session.messages) ? data.session.messages : [])
+        .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && !m.loading);
+      try { localStorage.setItem('baseline.sessionId', sid); } catch (e) { /* ignore */ }
+      renderSessions();
+      renderLayout();
+      renderMessages();
+      scrollChat();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function restoreSessions() {
+    try {
+      const data = await api('/api/sessions?tenant_id=' + encodeURIComponent(state.tenant));
+      state.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+    } catch (e) {
+      state.sessions = [];
+    }
+    renderSessions();
+    let saved = '';
+    try { saved = localStorage.getItem('baseline.sessionId') || ''; } catch (e) { /* ignore */ }
+    if (!state.sessions.some((item) => item.session_id === saved)) {
+      saved = state.sessions.length ? state.sessions[0].session_id : '';
+    }
+    if (saved) {
+      await openSession(saved);
+    } else {
+      state.sessionId = null;
+      state.messages = loadSessionMessages();
+    }
+  }
+
+  async function saveCurrentSession() {
+    if (!state.sessionId) return;
+    try {
+      await api('/api/session/save', {
+        method: 'POST',
+        body: {
+          tenant_id: state.tenant,
+          session_id: state.sessionId,
+          messages: state.messages.filter((m) => !m.loading),
+        },
+      });
+      await refreshSessions();
+    } catch (e) { /* 保存失败不阻断当前对话 */ }
+  }
+
+  async function startApp() {
+    const data = await api('/api/bootstrap');
+    state.bootstrap = data;
+    state.tenants = Array.isArray(data.tenants) ? data.tenants : [];
+    state.tenant = data.workspace_tenant || data.default_tenant
+      || (state.tenants.find((t) => !t.is_platform) || {}).id
+      || (state.tenants[0] && state.tenants[0].id) || 'platform';
+    if (!state.tenants.some((t) => t.id === state.tenant)) state.tenant = 'platform';
+    updateAuthUI();
+    await restoreSessions();
+    renderAgentStatus();
+    renderLayout();
+    renderMessages();
+  }
+
   function autoGrow(el) {
     if (!el) return;
     el.style.height = 'auto';
@@ -486,14 +659,19 @@
     try {
       const data = await api('/api/ask', {
         method: 'POST',
-        body: { tenant_id: requestTenant, query },
+        body: { tenant_id: requestTenant, query, session_id: state.sessionId || null },
       });
       if (requestTenant !== state.tenant || !state.messages.includes(pending)) return;
       pending.loading = false;
       pending.result = data.result;
       pending.errors = [...(data.schema_errors || []), ...(data.check_errors || [])];
+      if (data.session_id) {
+        state.sessionId = data.session_id;
+        try { localStorage.setItem('baseline.sessionId', data.session_id); } catch (e) { /* ignore */ }
+      }
       renderMessages();
       scrollChat();
+      await refreshSessions();
     } catch (e) {
       if (requestTenant !== state.tenant || !state.messages.includes(pending)) return;
       pending.loading = false;
@@ -549,6 +727,7 @@
       try { localStorage.setItem('baseline.operator', by); } catch (e) { /* ignore */ }
       renderMessages();
       scrollChat();
+      await saveCurrentSession();
       toast('已写入决策记录，并形成最终结论。');
     } catch (e) {
       if (errorEl) errorEl.textContent = e.message;
@@ -562,8 +741,11 @@
   function clearConversation() {
     state.messages = [];
     state.pendingChoice = null;
+    state.sessionId = null;
     setBusy(false);
     try { sessionStorage.removeItem(sessionKey()); } catch (e) { /* ignore */ }
+    try { localStorage.removeItem('baseline.sessionId'); } catch (e) { /* ignore */ }
+    renderSessions();
     renderLayout();
     renderMessages();
     const input = $('#askInput');
@@ -637,6 +819,19 @@
   function bindEvents() {
     const newChatBtn = $('#newChatBtn');
     if (newChatBtn) newChatBtn.addEventListener('click', clearConversation);
+    const logoutBtn = $('#logoutBtn');
+    if (logoutBtn) logoutBtn.addEventListener('click', logoutLocal);
+    const authForm = $('#authForm');
+    if (authForm) authForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitAuth();
+    });
+    const authSkip = $('#authSkip');
+    if (authSkip) authSkip.addEventListener('click', async () => {
+      try { localStorage.setItem('baseline.localMode', '1'); } catch (e) { /* ignore */ }
+      hideAuth();
+      try { await startApp(); } catch (e) { toast(e.message, 'error'); }
+    });
 
     const askForm = $('#askForm');
     if (askForm) askForm.addEventListener('submit', (e) => {
@@ -683,6 +878,8 @@
       const action = el.dataset.action;
       if (action === 'ask-sample') {
         sendAsk(el.dataset.query || '');
+      } else if (action === 'open-session') {
+        openSession(el.dataset.sessionId || '');
       } else if (action === 'choose-option') {
         state.pendingChoice = {
           msgIndex: Number(el.dataset.msgIndex),
@@ -716,17 +913,23 @@
   async function init() {
     bindEvents();
     try {
-      const data = await api('/api/bootstrap');
-      state.bootstrap = data;
-      state.tenants = Array.isArray(data.tenants) ? data.tenants : [];
-      state.tenant = data.workspace_tenant || data.default_tenant
-        || (state.tenants.find((t) => !t.is_platform) || {}).id
-        || (state.tenants[0] && state.tenants[0].id) || 'platform';
-      if (!state.tenants.some((t) => t.id === state.tenant)) state.tenant = 'platform';
-      state.messages = loadSessionMessages();
-      renderAgentStatus();
-      renderLayout();
-      renderMessages();
+      const st = await api('/api/auth/status');
+      state.auth = {
+        enabled: Boolean(st.enabled),
+        authenticated: Boolean(st.authenticated),
+        username: st.username || '',
+      };
+      let localMode = false;
+      try { localMode = localStorage.getItem('baseline.localMode') === '1'; } catch (e) { /* ignore */ }
+      if (state.auth.enabled && !state.auth.authenticated) {
+        showAuth('login');
+        return;
+      }
+      if (!state.auth.enabled && !localMode) {
+        showAuth('setup');
+        return;
+      }
+      await startApp();
     } catch (e) {
       toast(e.message, 'error');
     }

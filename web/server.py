@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""基线 · 工程资料合规问答 — 零依赖本地 Web UI 服务。
+"""建咨询 · 工程资料合规问答 — 零依赖本地 Web UI 服务。
 
-只做本机演示用的简洁检索问答界面（单页：资料域、Agent 状态、提问与回答/引用）：
+只做本机使用的简洁检索问答界面（单页：提问、回答/引用、历史会话）：
   - 经 src.agent.Agent（LLM 主链路单 Agent）调用确定性工具（规则直接复用 Pipeline / V2，不复制规则）；
   - AGENT_ENABLED（默认 true）控制是否启用 LLM 主链路；无 key/模型不可用/隐私阻止自动回退确定性结果；
   - 隐私：私有租户 + 外部 LLM 默认阻止（ALLOW_EXTERNAL_LLM_FOR_PRIVATE=false），本地模型放行；
-  - 仅绑定 127.0.0.1，无账号/登录；支持本机上传私有文件到当前私有租户（PDF/DOCX/TXT/MD，基础文本解析，不回流平台）；
+  - 仅绑定 127.0.0.1；支持可选本地单账号、历史会话持久化与脱敏使用日志；支持本机上传私有文件到当前私有租户（PDF/DOCX/TXT/MD，基础文本解析，不回流平台）；
   - 静态页面在 web/static/（原生 HTML/CSS/JS，前端不展示数据库统计或条文库内容）。
 
 启动：
@@ -19,6 +19,7 @@ import pathlib
 import re
 import socket
 import sys
+import time
 import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -40,6 +41,9 @@ from src.tenancy.requirements import (load_contract_manifest,  # noqa: E402
 from src.tenancy.upload import ingest_upload  # noqa: E402
 from src.v2.decisions import load_decision  # noqa: E402
 from src.v2.search import clear_cache  # noqa: E402
+from src.runtime import auth as auth_store  # noqa: E402
+from src.runtime import sessions as sessions_store  # noqa: E402
+from src.runtime import usage as usage_store  # noqa: E402
 
 STATIC_DIR = (ROOT / "web" / "static").resolve()
 MAX_BODY = 1024 * 1024
@@ -154,7 +158,7 @@ def _bootstrap():
         load_env()
     except Exception:  # noqa: BLE001
         pass
-    # V3：Agent / LLM / 隐私状态集中整理（不读取/不返回任何密钥）
+    # Agent / LLM / 隐私状态集中整理（不读取/不返回任何密钥）
     try:
         _llm = LLMClient(dotenv=False)
         _llm_configured = bool(_llm.configured)
@@ -172,9 +176,9 @@ def _bootstrap():
         ROOT / "data" / "annotations" / "obligations_v0.json", "obligations")
     return {
         "app": {
-            "name": "基线",
+            "name": "建咨询",
             "subtitle": "工程资料合规问答",
-            "version": "V3",
+            "version": "1.0",
             "tests": _tests_count(),
             # 旧字段保留（兼容）；完整 Agent/LLM 状态见 app.agent
             "privacy": {
@@ -225,15 +229,73 @@ def _api_ask(payload):
     query = _query_text(payload.get("query"), "query")
     # search_libraries 有索引缓存；先清掉，避免 manifest / 文件更新后看到旧缓存
     clear_cache()
-    # V3：后端接入 LLM 主链路单 Agent（AGENT_ENABLED 控制；隐私/无 key 自动回退确定性）
+    requested_sid = str(payload.get("session_id") or "").strip()
+    session_id = requested_sid if sessions_store.SESSION_RE.fullmatch(requested_sid) else ""
+    # 后端接入 LLM 主链路单 Agent（AGENT_ENABLED 控制；隐私/无 key 自动回退确定性）
     agent = Agent(tenant_id=tid)
-    out, schema_errors, check_errors = agent.check(query)
+    t0 = time.time()
+    try:
+        out, schema_errors, check_errors = agent.check(query)
+    except Exception as exc:  # noqa: BLE001
+        usage_store.log_usage(tid, query, {}, (time.time() - t0) * 1000,
+                              session_id=session_id or None, error=type(exc).__name__)
+        raise
+    latency_ms = (time.time() - t0) * 1000
+    rec = sessions_store.get_session(tid, session_id) if session_id else None
+    if rec is None:
+        rec = sessions_store.create_session(tid)
+    session_id = rec["session_id"]
+    errors = [*schema_errors, *check_errors]
+    sessions_store.append_message(tid, session_id, {
+        "role": "user", "text": query, "tenant": tid, "ts": time.time(),
+    })
+    sessions_store.append_message(tid, session_id, {
+        "role": "assistant", "query": query, "tenant": tid,
+        "result": out, "errors": errors, "ts": time.time(),
+    })
+    usage_store.log_usage(tid, query, out, latency_ms, session_id=session_id)
     return {
         "ok": True,
         "result": out,
         "schema_errors": schema_errors,
         "check_errors": check_errors,
+        "session_id": session_id,
     }
+
+
+def _api_sessions_list(query):
+    tid = _validate_tenant(str((query.get("tenant_id") or [PLATFORM])[0]))
+    return {"ok": True, "tenant_id": tid,
+            "sessions": sessions_store.list_sessions(tid)}
+
+
+def _api_session_get(query):
+    tid = _validate_tenant(str((query.get("tenant_id") or [PLATFORM])[0]))
+    sid = str((query.get("session_id") or [""])[0]).strip()
+    if not sid:
+        raise ValueError("session_id 不能为空")
+    rec = sessions_store.get_session(tid, sid)
+    if rec is None:
+        return {"ok": True, "session": None}
+    return {"ok": True, "session": rec}
+
+
+def _api_session_create(payload):
+    tid = _validate_tenant(str(payload.get("tenant_id") or PLATFORM))
+    rec = sessions_store.create_session(tid, title=str(payload.get("title") or "新会话"))
+    return {"ok": True, "session": rec}
+
+
+def _api_session_save(payload):
+    tid = _validate_tenant(str(payload.get("tenant_id") or PLATFORM))
+    sid = str(payload.get("session_id") or "").strip()
+    if not sid:
+        raise ValueError("session_id 不能为空")
+    rec = sessions_store.save_messages(tid, sid, payload.get("messages"))
+    if rec is None:
+        raise ValueError("会话不存在")
+    return {"ok": True, "session": {"session_id": sid, "title": rec.get("title", ""),
+                                     "updated_at": rec.get("updated_at", "")}}
 
 
 def _api_requirement(payload):
@@ -352,7 +414,35 @@ class Handler(BaseHTTPRequestHandler):
         # 不记录请求体，也不打印 query 原文（查询可能含敏感内容）
         print("[ui] %s %s" % (self.command, urlparse(self.path).path))
 
-    def _json(self, status, payload):
+    def _cookie_token(self):
+        raw = self.headers.get("Cookie") or ""
+        for part in raw.split(";"):
+            if "=" not in part:
+                continue
+            k, v = part.split("=", 1)
+            if k.strip() == auth_store.COOKIE_NAME:
+                return v.strip()
+        return ""
+
+    def _auth_cookie(self, token, clear=False):
+        if clear:
+            return "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" % auth_store.COOKIE_NAME
+        return "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax" % (
+            auth_store.COOKIE_NAME, token, auth_store.TOKEN_TTL_SECONDS)
+
+    def _auth_gate(self, path):
+        """本地账号启用后保护所有 /api/*（认证端点除外）。返回错误是否已发送。"""
+        public = {"/api/auth/status", "/api/auth/login", "/api/auth/register"}
+        if not path.startswith("/api/") or path in public:
+            return False
+        if not auth_store.has_users():
+            return False
+        if auth_store.verify_token(self._cookie_token()):
+            return False
+        self._error(401, "请先登录本地账号")
+        return True
+
+    def _json(self, status, payload, cookie=None):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -360,6 +450,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 
@@ -410,8 +502,23 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         query = parse_qs(parsed.query)
         try:
+            if self._auth_gate(path):
+                return
+            if path == "/api/auth/status":
+                user = auth_store.verify_token(self._cookie_token())
+                enabled = auth_store.has_users()
+                return self._json(200, {
+                    "ok": True, "enabled": enabled,
+                    "authenticated": bool(user),
+                    "username": user or "",
+                    "local_mode": not enabled,
+                })
             if path == "/api/bootstrap":
                 return self._json(200, _bootstrap())
+            if path == "/api/sessions":
+                return self._json(200, _api_sessions_list(query))
+            if path == "/api/session":
+                return self._json(200, _api_session_get(query))
             if path == "/api/decisions":
                 return self._json(200, _api_decisions(query))
             if path == "/api/decision":
@@ -420,6 +527,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._static("index.html")
             if path == "/favicon.svg":
                 return self._static("favicon.svg")
+            if path == "/favicon.ico":
+                return self._static("favicon.ico")
             if path.startswith("/static/"):
                 return self._static(path[len("/static/"):])
             if path.startswith("/api/"):
@@ -435,10 +544,33 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         try:
+            if self._auth_gate(path):
+                return
             max_body = MAX_UPLOAD_BODY if path == "/api/upload" else MAX_BODY
             payload = self._read_json(max_body)
+            if path == "/api/auth/register":
+                username = str(payload.get("username") or "").strip()
+                password = str(payload.get("password") or "")
+                auth_store.register(username, password)
+                token = auth_store.login(username, password)
+                return self._json(200, {"ok": True, "username": username},
+                                  cookie=self._auth_cookie(token))
+            if path == "/api/auth/login":
+                username = str(payload.get("username") or "").strip()
+                password = str(payload.get("password") or "")
+                token = auth_store.login(username, password)
+                return self._json(200, {"ok": True, "username": username},
+                                  cookie=self._auth_cookie(token))
+            if path == "/api/auth/logout":
+                auth_store.logout(self._cookie_token())
+                return self._json(200, {"ok": True},
+                                  cookie=self._auth_cookie("", clear=True))
             if path == "/api/ask":
                 return self._json(200, _api_ask(payload))
+            if path == "/api/sessions":
+                return self._json(200, _api_session_create(payload))
+            if path == "/api/session/save":
+                return self._json(200, _api_session_save(payload))
             if path == "/api/requirement":
                 return self._json(200, _api_requirement(payload))
             if path == "/api/choice":

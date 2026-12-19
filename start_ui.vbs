@@ -33,7 +33,7 @@ If Not IsUp(url) Then
     End If
   Next
   If Not ok Then
-    MsgBox "Frontend failed to start. Check Python and port 8765.", vbExclamation, "Baseline UI"
+    MsgBox "Frontend failed to start. Check Python and port 8765.", vbExclamation, "建咨询"
     WScript.Quit 1
   End If
 End If

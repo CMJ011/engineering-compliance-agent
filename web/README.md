@@ -15,7 +15,7 @@ python web/server.py --port 8765 --open
 
 - **端口互斥**：同一端口只允许一个 `web/server.py`；端口被占用时输出 `PORT_IN_USE` 并退出码 2，不自动结束其他进程。请手动关闭占用端口的服务，或改用其他 `--port`。
 - Web UI 使用后端隐藏的单一工作区租户（`tenant-demo`，`gitignored`）；前端不展示资料域/租户选择器，用户上传的私有文件保存在该工作区，提问时与平台标准库双库合并检索。
-- 不做账号、登录或多租户 SaaS；租户目录与 manifest 由本地 CLI 管理。
+- 可选本地单账号（不创建账号时可直接本地使用；创建后仅当前本机需要登录）；不做公开注册、角色权限或多租户 SaaS；租户目录与 manifest 由本地 CLI 管理。
 
 ## 页面与交互
 
@@ -51,7 +51,12 @@ python web/server.py --port 8765 --open
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/bootstrap` | 租户列表、默认租户、`workspace_tenant`（前端隐藏工作区）与真实 `app.agent` 状态；后端兼容保留 `stats` / `app.tests` / `app.privacy` 字段，但前端不展示数据库统计 |
-| POST | `/api/ask` | `{tenant_id, query}` → Agent 结果（当前前端唯一问答入口；自动路由检索 / 要求判断 / 冲突） |
+| POST | `/api/ask` | `{tenant_id, query, session_id?}` → Agent 结果并写入本机会话与脱敏使用日志（自动路由检索 / 要求判断 / 冲突）；响应返回 `session_id` |
+| GET / POST | `/api/sessions` | `GET ?tenant_id=` 历史会话列表；`POST` 新建会话 |
+| GET | `/api/session` | `?tenant_id=&session_id=` 读取历史会话消息 |
+| POST | `/api/session/save` | 保存当前会话消息（如冲突选择后回填） |
+| GET | `/api/auth/status` | 可选本地账号状态：`enabled / authenticated / username / local_mode` |
+| POST | `/api/auth/register`、`/api/auth/login`、`/api/auth/logout` | 首次创建本地账号 / 登录 / 退出（登录令牌 HttpOnly Cookie；无账号时本地直接使用） |
 | POST | `/api/choice` | `{tenant_id, decision_id, option_id, chosen_by, reason}` → 客户选择后的确定性结论（不调用外部 LLM）；冲突选项按钮使用 |
 | POST | `/api/upload` | `{tenant_id, filename, content_base64, mark_requirement}` → 本机私有文件上传到当前私有租户（PDF/DOCX/TXT/MD，≤8 MB，基础文本提取）；只写 `tenants/<id>/`，拒绝平台基准库；不调用外部 LLM |
 | POST | `/api/requirement` | 后端兼容保留：强制 `check_requirement` 入口 |
@@ -69,6 +74,8 @@ python web/server.py --port 8765 --open
 - 默认外部 LLM 配置（`ALLOW_EXTERNAL_LLM_FOR_PRIVATE=false`）下，隐藏工作区 `tenant-demo` 是私有租户，外部 LLM 会被隐私阻止并回退规则；本机演示为让上传文件问答由 LLM 精炼，在本地 `.env` 显式设为 `true`（只发送用户问题 + 主依据原文），代码与 `.env.example` 默认值仍保持 `false`。真实合同请关闭该配置或改用本地模型；后端 API/CLI 仍可用 `tenant_id=platform` 或本地模型测试 LLM。
 - 仅绑定本机回环地址；无 CORS、无外网请求、无 CDN/第三方字体；不返回 API key，不暴露 `.env`。
 - 后端复用租户隔离与脱敏：输出、异常、决策日志不出现 API key / Authorization / Bearer，日志 query/内容对手机号、身份证号、邮箱、`sk-...`、`api_key=...` 脱敏。
+- 会话与使用日志均在本机 `data/runtime/`：`sessions/<tenant>/<session_id>.json` 保存问答消息；`logs/usage.jsonl` 保存脱敏 query 摘要、gate、LLM/fallback、引用数与耗时；不记录 API Key 与完整私有原文。`data/runtime/` 不入 Git。
+- 本地账号只保存在本机 `data/runtime/users.json`（PBKDF2-HMAC-SHA256 盐与哈希）；登录令牌只保存 SHA-256 摘要，Cookie 为 HttpOnly / SameSite=Lax。单机单账号，不等同生产多用户认证。
 
 ## 状态数据流
 
@@ -77,7 +84,8 @@ python web/server.py --port 8765 --open
   → GET /api/bootstrap → 读取 workspace_tenant（隐藏）与模型/隐私状态
   → POST /api/upload → 写入隐藏工作区私有库（不回流平台、不调用外部 LLM）
   → POST /api/ask → 平台 + 工作区双库检索与规则合并 → 回答 / 引用依据（标注标准库或你提供的文件）/ 状态 / 折叠步骤
-  → 同一会话 sessionStorage 保留问答；刷新/重新打开同一标签页不丢
+  → 问答与历史会话保存在本机 data/runtime/sessions/；刷新、重开或重启服务后仍可在侧栏打开
+  → 使用日志写入 data/runtime/logs/usage.jsonl（脱敏 query 摘要、gate、LLM/fallback、耗时）
   → gate=conflict 时 POST /api/choice → 确定性结论并回填当前回答
 ```
 

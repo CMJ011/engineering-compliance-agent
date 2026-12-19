@@ -5,11 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#ffffff">
-  <title>基线 · 工程资料合规问答</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>建咨询 · 工程资料合规问答</title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+  <div class="auth-overlay" id="authOverlay" hidden>
+    <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <div class="auth-brand">
+        <span class="auth-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <rect width="40" height="40" rx="10" fill="#2563eb"/>
+            <path d="M12 20.5l5.2 5.2L28 14.8" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 28.5h16" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+          </svg>
+        </span>
+        <span class="auth-brand-name">建咨询</span>
+      </div>
+      <h1 id="authTitle">登录本地账号</h1>
+      <p class="auth-desc" id="authDesc">登录后，你的历史会话与使用记录只保存在本机。</p>
+      <form id="authForm" autocomplete="off">
+        <label class="auth-field">账号
+          <input id="authUser" name="username" type="text" maxlength="24" placeholder="2~24 位中文、字母或数字" required>
+        </label>
+        <label class="auth-field">密码
+          <input id="authPass" name="password" type="password" maxlength="72" minlength="6" placeholder="至少 6 位" required>
+        </label>
+        <div class="auth-error" id="authError" role="alert"></div>
+        <button class="auth-submit" id="authSubmit" type="submit">登录</button>
+      </form>
+      <button class="auth-skip" id="authSkip" type="button">跳过，本机直接使用</button>
+    </div>
+  </div>
   <div class="app-shell">
     <aside class="sidebar" aria-label="侧栏">
       <div class="side-top">
@@ -22,7 +49,7 @@
             </svg>
           </span>
           <span class="brand-copy">
-            <span class="brand-name">基线</span>
+            <span class="brand-name">建咨询</span>
             <span class="brand-badge">合规问答</span>
           </span>
         </div>
@@ -49,6 +76,11 @@
           </label>
           <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md" hidden>
         </div>
+
+        <div class="side-section history-section">
+          <div class="side-label">历史会话</div>
+          <div class="session-list" id="sessionList" aria-live="polite"></div>
+        </div>
       </div>
 
       <div class="side-bottom">
@@ -64,9 +96,10 @@
         </div>
 
         <div class="side-footer">
-          <span class="side-avatar" aria-hidden="true">基</span>
-          <span class="side-user">本地演示</span>
-          <span class="side-tag">单 Agent</span>
+          <span class="side-avatar" aria-hidden="true">建</span>
+          <span class="side-user" id="sideUser">本地使用</span>
+          <button class="side-logout" id="logoutBtn" type="button" hidden>退出</button>
+          <span class="side-tag" id="sideTag">单 Agent</span>
         </div>
       </div>
     </aside>

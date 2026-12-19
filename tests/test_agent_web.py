@@ -60,9 +60,9 @@ class TestWebServerAgentWiring(unittest.TestCase):
         self.assertEqual(res["result"]["decision_id"], "D-1")
 
     def test_static_files_and_agent_wiring(self):
-        # 静态目录保持 4 个文件；server.py 不再硬编码 use_llm=False，且经 Agent 入口
+        # 静态目录保持 5 个文件；server.py 不再硬编码 use_llm=False，且经 Agent 入口
         files = sorted(p.name for p in (ROOT / "web" / "static").iterdir())
-        self.assertEqual(files, ["app.css", "app.js", "favicon.svg", "index.html"])
+        self.assertEqual(files, ["app.css", "app.js", "favicon.ico", "favicon.svg", "index.html"])
         src = (ROOT / "web" / "server.py").read_text(encoding="utf-8")
         self.assertNotIn("use_llm=False", src)
         self.assertIn("Agent(tenant_id=tid)", src)
